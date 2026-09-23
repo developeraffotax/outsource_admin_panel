@@ -89,6 +89,7 @@ export async function triggerOutsourceRevalidation(
 
   try {
     revalidateUrl = buildRevalidateUrl(url, secret);
+    console.log(revalidateUrl, "❤️❤️❤️")
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.warn(`[revalidate] Invalid OUTSOURCE_REVALIDATE_URL: ${message}`);
