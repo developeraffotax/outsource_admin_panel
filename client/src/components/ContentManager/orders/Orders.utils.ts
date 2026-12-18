@@ -125,6 +125,53 @@ export const formatBillingAddress = (
   return parts.length > 0 ? parts.join(", ") : null;
 };
 
+// ── Stripe links ──────────────────────────────────────────────────────────
+
+const isStripeUrl = (value: string): boolean => {
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === "https:" &&
+      (url.hostname === "stripe.com" || url.hostname.endsWith(".stripe.com"))
+    );
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * The Stripe-hosted receipt saved with the order by the website's webhook.
+ * Anything that is not an https stripe.com link (seed data, a tampered record)
+ * is ignored rather than opened from the admin panel.
+ */
+export const getStripeReceiptUrl = (raw: Record<string, unknown>): string | null => {
+  const url = getRawString(raw, "receiptUrl");
+  return url && isStripeUrl(url) ? url : null;
+};
+
+const isTestModeOrder = (raw: Record<string, unknown>): boolean => {
+  const payload = raw.stripePayload;
+  if (
+    typeof payload === "object" &&
+    payload !== null &&
+    (payload as Record<string, unknown>).livemode === false
+  ) {
+    return true;
+  }
+  return (getRawString(raw, "stripeSessionId") ?? "").startsWith("cs_test_");
+};
+
+/**
+ * The payment's page in the Stripe Dashboard, where its receipt can be viewed
+ * or re-sent. Used when the order has no stored receipt link.
+ */
+export const getStripePaymentUrl = (raw: Record<string, unknown>): string | null => {
+  const id = getRawString(raw, "stripePaymentIntentId");
+  if (!id || !/^pi_[A-Za-z0-9_]+$/.test(id)) return null;
+  const mode = isTestModeOrder(raw) ? "test/" : "";
+  return `https://dashboard.stripe.com/${mode}payments/${id}`;
+};
+
 // ── Derived-data helpers ──────────────────────────────────────────────────
 
 export const calculateOrderStats = (orders: OrderListItem[]): OrderStats => {

@@ -7,6 +7,8 @@ import {
   getRawNumber,
   getRawString,
   getStatusBadgeClass,
+  getStripePaymentUrl,
+  getStripeReceiptUrl,
 } from "./Orders.utils";
 
 // ── Reusable detail field card ────────────────────────────────────────────
@@ -72,7 +74,10 @@ export const OrderDetailPanel = ({
 
   // ── Extract extra fields from raw ───────────────────────────────────
   const phone = getRawString(raw, "customerPhone");
-  const receiptUrl = getRawString(raw, "receiptUrl");
+  // Both links are on stripe.com: the customer's receipt when the webhook
+  // saved one, otherwise the payment's page in the Stripe Dashboard.
+  const receiptUrl = getStripeReceiptUrl(raw);
+  const stripePaymentUrl = getStripePaymentUrl(raw);
   const paymentIntentId = getRawString(raw, "stripePaymentIntentId");
   const processingFee = getRawNumber(raw, "processingFee");
   const billingAddress = formatBillingAddress(raw);
@@ -104,7 +109,7 @@ export const OrderDetailPanel = ({
             {formatStatusLabel(details.paymentStatus)}
           </span>
 
-          {receiptUrl && (
+          {receiptUrl ? (
             <a
               href={receiptUrl}
               target="_blank"
@@ -114,6 +119,19 @@ export const OrderDetailPanel = ({
             >
               View Receipt ↗
             </a>
+          ) : (
+            stripePaymentUrl && (
+              <a
+                href={stripePaymentUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="cms-btn-secondary text-xs"
+                title="Opens this payment in the Stripe Dashboard, where its receipt can be viewed or re-sent"
+                onClick={(e) => e.stopPropagation()}
+              >
+                View in Stripe ↗
+              </a>
+            )
           )}
 
           <button
