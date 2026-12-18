@@ -79,7 +79,7 @@ const FILTER_GROUPS: {
 ];
 
 const ChartCard = ({ children }: { children: ReactNode }) => (
-  <Card bordered={false} styles={{ body: { padding: 4, minHeight: 400 } }}>
+  <Card variant="borderless" styles={{ body: { padding: 4, minHeight: 400 } }}>
     {children}
   </Card>
 );
@@ -186,7 +186,7 @@ export default function DashboardComponent() {
 
       <PerformanceStats dateRange={dateRange} />
 
-      <Card bordered={false} styles={{ body: { padding: 0 } }}>
+      <Card variant="borderless" styles={{ body: { padding: 0 } }}>
         <Tabs defaultActiveKey="sales" items={tabItems} size="large" type="card" tabBarGutter={6} style={{ marginTop: 4 }} />
       </Card>
     </Flex>

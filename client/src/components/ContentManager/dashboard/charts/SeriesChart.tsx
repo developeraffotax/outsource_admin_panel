@@ -42,7 +42,7 @@ function SeriesChart({ metric, dateRange, type }: Props & { metric: keyof typeof
   const cfg = CONFIG[metric];
   const { data, loading, error } = useDashboardData<SeriesResponse>(cfg.url, dateRange);
 
-  if (error) return <Alert type="error" message={error} showIcon />;
+  if (error) return <Alert type="error" title={error} showIcon />;
   if (!data) {
     return (
       <div className="flex h-[400px] items-center justify-center">

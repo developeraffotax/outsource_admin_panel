@@ -34,7 +34,9 @@ const PrivateRoute = () => {
 
 const AdminRoute = () => {
   if (!isAuthenticated()) return <Navigate to="/login" replace />;
-  if (!isCurrentUserAdmin()) return <Navigate to="/dashboard" replace />;
+  // Non-admins land on /dashboard after login; it is admin-only, so send them
+  // to their first content page instead of back to this same guard.
+  if (!isCurrentUserAdmin()) return <Navigate to="/home" replace />;
   return <Outlet />;
 };
 

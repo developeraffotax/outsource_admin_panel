@@ -5,6 +5,13 @@ import { api } from "../../../utils/api";
 
 export type DateRange = [Dayjs, Dayjs] | null;
 
+const describeError = (err: unknown): string => {
+  const status = axios.isAxiosError(err) ? err.response?.status : undefined;
+  if (status === 401) return "Your session has expired. Please sign in again.";
+  if (status === 403) return "You need admin access to view the dashboard.";
+  return "Couldn't load this data. Refresh to try again.";
+};
+
 /** Fetches a dashboard endpoint and refetches when the date range changes. */
 export function useDashboardData<T>(url: string, dateRange: DateRange) {
   const [data, setData] = useState<T | null>(null);
@@ -37,7 +44,7 @@ export function useDashboardData<T>(url: string, dateRange: DateRange) {
         }
 
         console.error(`Error fetching ${url}:`, err);
-        setError("Couldn't load this data. Refresh to try again.");
+        setError(describeError(err));
       } finally {
         if (!controller.signal.aborted) {
           setLoading(false);

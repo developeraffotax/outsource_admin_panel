@@ -121,7 +121,10 @@ export const Navbar = ({ title = "" }: NavbarProps) => {
             {navLinks.map((link) => {
               if (link.label === "Break") {
                 return (
-                  <span className="w-full my-2 border-t border-cms-border-strong"></span>
+                  <span
+                    key="nav-break"
+                    className="w-full my-2 border-t border-cms-border-strong"
+                  ></span>
                 );
               }
 

@@ -132,8 +132,10 @@
   }
 }
 @layer components {
+  /* Reserves room for the fixed chrome in navbar.component.tsx:
+     the 3.5rem top header on mobile and the 16rem sidebar from md up. */
   .cms-admin-page {
-    @apply min-h-screen bg-transparent;
+    @apply min-h-screen bg-transparent pt-14 md:pt-0 md:pl-64;
   }
 
   .cms-admin-main {
