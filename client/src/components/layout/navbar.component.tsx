@@ -8,7 +8,7 @@ type NavbarProps = {
 };
 
 const BASE_NAV_LINKS = [
-  { to: "/dashboard", label: "Homepage" },
+  { to: "/home", label: "Homepage" },
   { to: "/services", label: "Services" },
   { to: "/about-us", label: "About Us" },
   { to: "/faq", label: "FAQs" },
@@ -16,13 +16,14 @@ const BASE_NAV_LINKS = [
   { to: "/buy-service", label: "Prices" },
 ];
 
-export const Navbar = ({ title = "Dashboard" }: NavbarProps) => {
+export const Navbar = ({ title = "" }: NavbarProps) => {
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
 
   const navLinks = isCurrentUserAdmin()
     ? [
-        { to: "/orders", label: "Orders" },
+        { to: "/dashboard", label: "Dashboard" },
+         { to: "/orders", label: "Orders" },
         { to: "/users", label: "Users" },
         { to: "/", label: "Break" },
         ...BASE_NAV_LINKS,

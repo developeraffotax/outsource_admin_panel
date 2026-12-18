@@ -9,7 +9,7 @@ import { useState } from "react";
 
 // Page Imports
 import LoginPage from "./pages/Login.page";
-import DashboardPage from "./pages/Dashboard.page";
+import DashboardPage from "./pages/Dashboard.page.tsx";
 import BuyServicePage from "./pages/BuyService.page";
 import AboutUs from "./pages/AboutUs.page";
 import ContactUs from "./pages/ContactUs.page";
@@ -20,6 +20,7 @@ import UsersPage from "./pages/Users.page.tsx";
 
 import EntryPreloader from "./components/layout/entry-preloader.component";
 import { isAuthenticated, isCurrentUserAdmin } from "./utils/auth";
+import HomePage from "./pages/Home.page.tsx";
 
 const SESSION_KEY_ENTRY_ANIMATION = "cms_seen_entry_animation";
 
@@ -69,7 +70,7 @@ function App() {
 
           {/* 4. Authenticated User Routes */}
           <Route element={<PrivateRoute />}>
-            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/home" element={<HomePage />} />
             <Route path="/buy-service" element={<BuyServicePage />} />
             <Route path="/about-us" element={<AboutUs />} />
             <Route path="/contact-us" element={<ContactUs />} />
@@ -79,6 +80,7 @@ function App() {
 
           {/* 5. Admin Only Routes */}
           <Route element={<AdminRoute />}>
+            <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/orders" element={<OrdersPage />} />
             <Route path="/users" element={<UsersPage />} />
           </Route>
