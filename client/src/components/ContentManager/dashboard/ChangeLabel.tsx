@@ -6,6 +6,7 @@ function periodLabel(dateRange: DateRange) {
   if (!dateRange) return "vs previous 12 months";
   const fmt = (d: dayjs.Dayjs) => dayjs(d.format("YYYY-MM-DD"));
   const days = fmt(dateRange[1]).diff(fmt(dateRange[0]), "day") + 1;
+  if (days === 1) return "vs previous day";
   return days <= 31
     ? `vs previous ${days} days`
     : `vs previous ${Math.max(1, Math.round(days / 30))} months`;

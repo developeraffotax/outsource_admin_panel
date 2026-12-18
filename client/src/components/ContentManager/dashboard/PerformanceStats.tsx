@@ -5,7 +5,8 @@ import {
   ShoppingCartOutlined,
   TeamOutlined,
 } from "@ant-design/icons";
- import ChangeLabel from "./ChangeLabel";
+import ChangeLabel from "./ChangeLabel";
+import StatCard from "./StatCard";
 import { useDashboardData, type DateRange } from "./useDashboardData";
 import { formatGBP } from "../../../utils/format";
 
@@ -74,22 +75,9 @@ export default function PerformanceStats({ dateRange }: { dateRange: DateRange }
         }`}
       >
         {cards.map((c) => (
-          <div
-            key={c.title}
-            className="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50 p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
-          >
-            <div>
-              <p className="text-sm text-gray-500">{c.title}</p>
-              <h3 className="text-2xl font-bold text-gray-800">{c.value}</h3>
-              {data && <ChangeLabel percent={c.change} dateRange={dateRange} />}
-            </div>
-            <div
-              className={`rounded-full p-3 text-white ${c.iconBg}`}
-              style={{ fontSize: 20, lineHeight: 1 }}
-            >
-              {c.icon}
-            </div>
-          </div>
+          <StatCard key={c.title} title={c.title} value={c.value} icon={c.icon} iconBg={c.iconBg}>
+            {data && <ChangeLabel percent={c.change} dateRange={dateRange} />}
+          </StatCard>
         ))}
       </div>
     </div>

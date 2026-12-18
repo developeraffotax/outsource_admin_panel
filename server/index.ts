@@ -16,6 +16,7 @@ import { corsOptions } from "./config/cors.config.js";
 import authRouter from "./router/Auth.router.js";
 import contentRouter from "./router/Content.router.js";
 import dashboardRouter from "./router/Dashboard.router.js";
+import analyticsRouter from "./router/Analytics.router.js";
 import { AppError } from "./utils/app-error.js";
 
 const app = express();
@@ -71,6 +72,7 @@ if (!isVercel) {
 
 app.use("/api/content", contentRouter);
 app.use("/api/dashboard", dashboardRouter);
+app.use("/api/analytics", analyticsRouter);
 
 app.get("/", (_req, res) => {
   res.send("CMS Backend is running");

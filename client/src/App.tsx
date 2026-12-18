@@ -10,6 +10,7 @@ import { useState } from "react";
 // Page Imports
 import LoginPage from "./pages/Login.page";
 import DashboardPage from "./pages/Dashboard.page.tsx";
+import AnalyticsPage from "./pages/Analytics.page.tsx";
 import BuyServicePage from "./pages/BuyService.page";
 import AboutUs from "./pages/AboutUs.page";
 import ContactUs from "./pages/ContactUs.page";
@@ -83,6 +84,7 @@ function App() {
           {/* 5. Admin Only Routes */}
           <Route element={<AdminRoute />}>
             <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/analytics" element={<AnalyticsPage />} />
             <Route path="/orders" element={<OrdersPage />} />
             <Route path="/users" element={<UsersPage />} />
           </Route>

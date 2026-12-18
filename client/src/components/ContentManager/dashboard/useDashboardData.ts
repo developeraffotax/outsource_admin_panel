@@ -8,7 +8,7 @@ export type DateRange = [Dayjs, Dayjs] | null;
 const describeError = (err: unknown): string => {
   const status = axios.isAxiosError(err) ? err.response?.status : undefined;
   if (status === 401) return "Your session has expired. Please sign in again.";
-  if (status === 403) return "You need admin access to view the dashboard.";
+  if (status === 403) return "You need admin access to view this page.";
   return "Couldn't load this data. Refresh to try again.";
 };
 

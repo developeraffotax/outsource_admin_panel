@@ -23,6 +23,7 @@ export const Navbar = ({ title = "" }: NavbarProps) => {
   const navLinks = isCurrentUserAdmin()
     ? [
         { to: "/dashboard", label: "Dashboard" },
+        { to: "/analytics", label: "Analytics" },
          { to: "/orders", label: "Orders" },
         { to: "/users", label: "Users" },
         { to: "/", label: "Break" },
