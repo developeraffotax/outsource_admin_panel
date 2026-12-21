@@ -28,23 +28,11 @@ export function mapAboutUsSavedImages(
 ): SavedImages {
   if (!content) return {};
 
+  // Only the one-off images live here. Each card keeps its own saved image in
+  // the form (`savedImg`), so it stays with the card when another is removed.
   return {
     imgHero: content.img,
     imgOurStory: content.OurStory?.imgOurStory,
-    ...(content.OurStory?.missionStatmentCards ?? []).reduce(
-      (acc: SavedImages, card: { imgStatment?: string }, i: number) => {
-        acc[`imgStatment_${i}`] = card.imgStatment;
-        return acc;
-      },
-      {},
-    ),
-    ...(content.OurValue ?? []).reduce(
-      (acc: SavedImages, card: { imgValue?: string }, i: number) => {
-        acc[`imgValue_${i}`] = card.imgValue;
-        return acc;
-      },
-      {},
-    ),
   };
 }
 
@@ -62,6 +50,7 @@ export function mapAboutUsFormDefaults(
       missionStatmentCards: (content.OurStory?.missionStatmentCards ?? []).map(
         (card) => ({
           imgStatment: undefined,
+          savedImg: card.imgStatment ?? "",
           headingStatment: card.headingStatment ?? "",
           descriptionStatement: card.descriptionStatement ?? "",
         }),
@@ -69,6 +58,7 @@ export function mapAboutUsFormDefaults(
     },
     OurValue: (content.OurValue ?? []).map((card) => ({
       imgValue: undefined,
+      savedImg: card.imgValue ?? "",
       headingValue: card.headingValue ?? "",
       descriptionValue: card.descriptionValue ?? "",
     })),
@@ -110,8 +100,8 @@ export function buildAboutUsFormData(
   }
 
   if (data.OurStory?.missionStatmentCards?.length) {
-    const cardsData = data.OurStory.missionStatmentCards.map((card, i) => ({
-      imgStatment: savedImages[`imgStatment_${i}`],
+    const cardsData = data.OurStory.missionStatmentCards.map((card) => ({
+      imgStatment: card.savedImg || undefined,
       headingStatment: card.headingStatment,
       descriptionStatement: card.descriptionStatement,
     }));
@@ -125,8 +115,8 @@ export function buildAboutUsFormData(
   }
 
   if (data.OurValue?.length) {
-    const ourValueData = data.OurValue.map((card, i) => ({
-      imgValue: savedImages[`imgValue_${i}`],
+    const ourValueData = data.OurValue.map((card) => ({
+      imgValue: card.savedImg || undefined,
       headingValue: card.headingValue,
       descriptionValue: card.descriptionValue,
     }));

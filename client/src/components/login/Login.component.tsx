@@ -1,10 +1,12 @@
-import { useForm, type SubmitHandler } from "react-hook-form";
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import axios from "axios";
+import { useEffect, useState } from "react";
+import { useForm, type SubmitHandler } from "react-hook-form";
+import { useNavigate } from "react-router-dom";
+import logo from "../../assets/image.png";
 import { API_BASE_URL } from "../../config/api";
-import loginImage from "../../assets/image.png";
 import { normalizeRole } from "../../utils/auth";
+import { Icon } from "../ui/Icon";
+import { PasswordInput } from "../ui/PasswordInput";
 
 type LoginFormData = {
   email: string;
@@ -20,25 +22,23 @@ type LoginResponse = {
   };
 };
 
+// A 401 here means wrong credentials, not an expired session, so this page
+// does not use the shared extractErrorMessage.
 const extractLoginErrorMessage = (error: unknown): string => {
   if (axios.isAxiosError(error)) {
-    const responseData = error.response?.data as
-      | {
-          error?: unknown;
-          message?: unknown;
-        }
+    if (!error.response) {
+      return "Can't reach the server. Check your connection and try again.";
+    }
+
+    const responseData = error.response.data as
+      | { error?: unknown; message?: unknown }
       | undefined;
 
-    if (typeof responseData?.error === "string") {
-      return responseData.error;
-    }
-
-    if (typeof responseData?.message === "string") {
-      return responseData.message;
-    }
+    if (typeof responseData?.error === "string") return responseData.error;
+    if (typeof responseData?.message === "string") return responseData.message;
   }
 
-  return "Invalid email or password";
+  return "That email and password don't match. Please try again.";
 };
 
 const Login = () => {
@@ -52,8 +52,14 @@ const Login = () => {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const handleLoginSubmit = async (data: LoginFormData) => {
+  useEffect(() => {
+    document.title = "Sign in · Outsource Accountings Admin";
+  }, []);
+
+  const onSubmit: SubmitHandler<LoginFormData> = async (data) => {
     setLoading(true);
+    setLoginError(null);
+
     try {
       const res = await axios.post<LoginResponse>(
         `${API_BASE_URL}/api/auth/login`,
@@ -65,7 +71,8 @@ const Login = () => {
       };
       localStorage.setItem("token", res.data.token);
       localStorage.setItem("user", JSON.stringify(normalizedUser));
-      navigate("/dashboard");
+      // "/" sends admins to the dashboard and editors to the content pages.
+      navigate("/", { replace: true });
     } catch (error: unknown) {
       setLoginError(extractLoginErrorMessage(error));
     } finally {
@@ -73,137 +80,101 @@ const Login = () => {
     }
   };
 
-  const onSubmit: SubmitHandler<LoginFormData> = (data) => {
-    handleLoginSubmit(data);
-  };
-
   return (
-    <div className="cms-auth-shell">
-      <div className="cms-auth-panel">
-        <section className="cms-auth-form-panel">
-          <form className="cms-auth-card" onSubmit={handleSubmit(onSubmit)}>
-            <section className="cms-auth-brand" aria-label="Brand panel">
-              <div className="cms-auth-logo">
-                <img
-                  src={loginImage}
-                  alt="CMS login"
-                  className="h-auto w-full max-w-74 object-contain"
-                />
-              </div>
+    <main className="cms-auth-shell">
+      <div className="w-full max-w-sm">
+        <img
+          src={logo}
+          alt="Outsource Accounting"
+          className="mx-auto mb-6 h-9 w-auto"
+        />
 
-              <div className="cms-auth-brand-copy">
-                <h1 className="cms-auth-title">Admin Portal</h1>
-                <p className="cms-auth-subtitle">
-                  Content management workspace for Outsource Accounting.
+        <form
+          className="cms-auth-card"
+          onSubmit={handleSubmit(onSubmit)}
+          noValidate
+        >
+          <h1 className="m-0 text-xl font-semibold tracking-tight text-cms-text">
+            Sign in
+          </h1>
+          <p className="mt-1 mb-6 text-sm text-cms-text-muted">
+            Manage the website content, orders and enquiries.
+          </p>
+
+          {loginError && (
+            <div className="cms-alert cms-alert-error mb-5" role="alert">
+              <Icon name="alert" size={18} className="mt-0.5 shrink-0" />
+              <p className="m-0">{loginError}</p>
+            </div>
+          )}
+
+          <div className="space-y-4">
+            <div>
+              <label htmlFor="login-email" className="cms-label">
+                Email address
+              </label>
+              <input
+                id="login-email"
+                className="cms-input"
+                type="email"
+                autoComplete="username"
+                autoFocus
+                placeholder="you@example.com"
+                aria-invalid={errors.email ? true : undefined}
+                aria-describedby={errors.email ? "login-email-error" : undefined}
+                {...register("email", {
+                  required: "Enter your email address",
+                  pattern: {
+                    value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
+                    message: "That doesn't look like an email address",
+                  },
+                })}
+              />
+              {errors.email?.message && (
+                <p id="login-email-error" className="cms-field-error">
+                  {errors.email.message}
                 </p>
-              </div>
-            </section>
-
-            {loginError && (
-              <div className="cms-auth-error">
-                <svg
-                  className="mt-0.5 h-4 w-4 shrink-0 text-red-500"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <p>{loginError}</p>
-              </div>
-            )}
-
-            <div className="space-y-5">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="email"
-                  className="block text-sm font-medium text-slate-700"
-                >
-                  Email address
-                </label>
-                <input
-                  className="cms-auth-input"
-                  id="email"
-                  type="email"
-                  placeholder="you@example.com"
-                  {...register("email", {
-                    required: "Email is required",
-                    pattern: {
-                      value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
-                      message: "Invalid email address",
-                    },
-                  })}
-                />
-                {errors.email?.message && (
-                  <p className="text-xs text-red-600">
-                    {String(errors.email.message)}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="password"
-                  className="block text-sm font-medium text-slate-700"
-                >
-                  Password
-                </label>
-                <input
-                  id="password"
-                  className="cms-auth-input"
-                  type="password"
-                  placeholder="••••••••"
-                  {...register("password", {
-                    required: "Password is required",
-                    minLength: {
-                      value: 8,
-                      message: "Password must be at least 8 characters",
-                    },
-                  })}
-                />
-                {errors.password?.message && (
-                  <p className="text-xs text-red-600">
-                    {String(errors.password.message)}
-                  </p>
-                )}
-              </div>
+              )}
             </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="cms-auth-submit"
-            >
-              {loading && (
-                <svg
-                  className="h-4 w-4 animate-spin"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <circle
-                    className="opacity-25"
-                    cx="12"
-                    cy="12"
-                    r="10"
-                    stroke="currentColor"
-                    strokeWidth="4"
-                  />
-                  <path
-                    className="opacity-75"
-                    fill="currentColor"
-                    d="M4 12a8 8 0 018-8v8z"
-                  />
-                </svg>
+            <div>
+              <label htmlFor="login-password" className="cms-label">
+                Password
+              </label>
+              <PasswordInput
+                id="login-password"
+                autoComplete="current-password"
+                aria-invalid={errors.password ? true : undefined}
+                aria-describedby={
+                  errors.password ? "login-password-error" : undefined
+                }
+                {...register("password", {
+                  required: "Enter your password",
+                })}
+              />
+              {errors.password?.message && (
+                <p id="login-password-error" className="cms-field-error">
+                  {errors.password.message}
+                </p>
               )}
-              {loading ? "Signing in…" : "Sign in"}
-            </button>
-          </form>
-        </section>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="cms-btn-primary mt-6 w-full py-2.5"
+          >
+            {loading && <span className="cms-spinner" aria-hidden="true" />}
+            {loading ? "Signing in…" : "Sign in"}
+          </button>
+        </form>
+
+        <p className="mt-5 mb-0 text-center text-xs text-cms-text-subtle">
+          Forgotten your password? Ask an administrator to reset it.
+        </p>
       </div>
-    </div>
+    </main>
   );
 };
 

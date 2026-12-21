@@ -10,6 +10,7 @@ type ContactUsContent = {
     title?: string;
     description?: string;
     detail?: string;
+    href?: string;
   }[];
 };
 
@@ -18,16 +19,9 @@ export function mapContactSavedImages(
 ): SavedImages {
   if (!content) return {};
 
-  return {
-    img: content.img,
-    ...(content.getInTouch ?? []).reduce(
-      (acc: SavedImages, card: { img?: string }, i: number) => {
-        acc[`getInTouchImg_${i}`] = card.img;
-        return acc;
-      },
-      {},
-    ),
-  };
+  // Only the hero image lives here. Each card keeps its own saved icon in the
+  // form (`savedImg`), so it stays with the card when another is removed.
+  return { img: content.img };
 }
 
 export function mapContactFormDefaults(
@@ -38,9 +32,11 @@ export function mapContactFormDefaults(
     description: content.description ?? "",
     getInTouch: (content.getInTouch ?? []).map((card) => ({
       img: undefined,
+      savedImg: card.img ?? "",
       title: card.title ?? "",
       description: card.description ?? "",
       detail: card.detail ?? "",
+      href: card.href ?? "",
     })),
   };
 }
@@ -61,11 +57,12 @@ export function buildContactFormData(
   }
 
   if (data.getInTouch?.length) {
-    const cardsData = data.getInTouch.map((card, i) => ({
-      img: savedImages[`getInTouchImg_${i}`],
+    const cardsData = data.getInTouch.map((card) => ({
+      img: card.savedImg || undefined,
       title: card.title,
       description: card.description,
       detail: card.detail,
+      href: card.href,
     }));
 
     formData.append("getInTouch", JSON.stringify(cardsData));

@@ -1,6 +1,7 @@
 import type { AboutUsSectionProps } from "./AboutUsProp";
-import RhfTextInput from "../../shared/RhfTextInput";
+import { EditorSection } from "../../shared/EditorSection";
 import RhfImageUploadField from "../../shared/RhfImageUploadField";
+import RhfTextInput from "../../shared/RhfTextInput";
 
 const AboutUsSection = ({
   register,
@@ -8,39 +9,37 @@ const AboutUsSection = ({
   savedImages,
 }: AboutUsSectionProps) => {
   return (
-    <section className="cms-subsection-card space-y-4 rounded-lg border border-slate-200 p-4">
-      <h2 className="text-base font-semibold text-slate-900">
-        Hero section home
-      </h2>
-
-      <div className="grid gap-4 md:grid-cols-2">
+    <EditorSection
+      title="Hero"
+      description="The top of the About us page: the heading, the line under it and the main image."
+      defaultOpen
+    >
+      <div className="cms-field-grid">
         <RhfTextInput
-          label="heading"
+          label="Heading"
           path="heading"
           register={register}
           errors={errors}
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-          labelClassName="mb-1 block text-sm font-medium text-slate-700"
         />
         <RhfTextInput
-          label="subHeading"
+          label="Sub-heading"
+          hint="The line shown under the heading."
           path="subHeading"
           register={register}
           errors={errors}
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-          labelClassName="mb-1 block text-sm font-medium text-slate-700"
         />
         <RhfImageUploadField
           id="imgHero"
-          label="Background image"
+          label="Main image"
+          hint="The wide image under the headings. A landscape image works best."
           path="imgHero"
           register={register}
           errors={errors}
           previewValue={savedImages?.imgHero}
-          previewAlt="Current hero"
+          previewAlt="About us hero"
         />
       </div>
-    </section>
+    </EditorSection>
   );
 };
 

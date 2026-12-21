@@ -1,13 +1,15 @@
 import axios from "axios";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useForm, type SubmitHandler } from "react-hook-form";
-import { API_BASE_URL } from "../../../config/api";
-import {
-  buildAuthConfig,
-  getCurrentUser,
-  normalizeRole,
-} from "../../../utils/auth";
+import { api } from "../../../utils/api";
+import { getCurrentUser, normalizeRole } from "../../../utils/auth";
+import { confirm } from "../../../utils/confirm";
 import { extractErrorMessage } from "../../../utils/http";
+import { toast } from "../../../utils/toast";
+import { EmptyState } from "../../ui/EmptyState";
+import { Icon } from "../../ui/Icon";
+import { PageHeader } from "../../ui/PageHeader";
+import { PasswordInput } from "../../ui/PasswordInput";
 import RhfTextInput from "../shared/RhfTextInput";
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -23,25 +25,9 @@ type CreateUserForm = {
   password: string;
 };
 
-type FeedbackState = {
-  type: "success" | "error";
-  message: string;
-};
-
 type RawApiUser = { id?: unknown; email?: unknown; role?: unknown };
 
-const getAuthConfigOrFeedback = (
-  setFeedback: (s: FeedbackState) => void,
-): ReturnType<typeof buildAuthConfig> => {
-  const config = buildAuthConfig();
-  if (!config) {
-    setFeedback({
-      type: "error",
-      message: "Missing session token. Please sign in again.",
-    });
-  }
-  return config;
-};
+type LoadStatus = "loading" | "ready" | "error";
 
 const normalizeManagedUser = (user: RawApiUser): ManagedUser => ({
   id: typeof user.id === "string" ? user.id : "",
@@ -52,6 +38,25 @@ const normalizeManagedUser = (user: RawApiUser): ManagedUser => ({
 const sortUsersByEmail = (users: ManagedUser[]): ManagedUser[] =>
   [...users].sort((a, b) => a.email.localeCompare(b.email));
 
+const ROLE_TEXT: Record<ManagedUser["role"], string> = {
+  admin: "Administrator · full access",
+  user: "Editor · website content only",
+};
+
+const ListSkeleton = () => (
+  <div className="space-y-3 p-5" aria-hidden="true">
+    {[0, 1, 2].map((row) => (
+      <div key={row} className="flex items-center gap-3">
+        <div className="cms-skeleton h-9 w-9 rounded-full" />
+        <div className="flex-1 space-y-2">
+          <div className="cms-skeleton h-3.5 w-48 max-w-full" />
+          <div className="cms-skeleton h-3 w-32" />
+        </div>
+      </div>
+    ))}
+  </div>
+);
+
 const Users = () => {
   const {
     register,
@@ -59,384 +64,403 @@ const Users = () => {
     reset,
     formState: { errors },
   } = useForm<CreateUserForm>({
-    defaultValues: {
-      email: "",
-      password: "",
-    },
+    defaultValues: { email: "", password: "" },
   });
 
-  const currentUser = useMemo(() => getCurrentUser(), []);
+  const currentUserId = getCurrentUser()?.id ?? null;
+
   const [users, setUsers] = useState<ManagedUser[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState<LoadStatus>("loading");
+  const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const [adding, setAdding] = useState(false);
-  const [feedback, setFeedback] = useState<FeedbackState | null>(null);
-  const [passwordDrafts, setPasswordDrafts] = useState<Record<string, string>>(
-    {},
-  );
-  const [showPasswords, setShowPasswords] = useState<Record<string, boolean>>(
-    {},
-  );
-  const [savingPasswordById, setSavingPasswordById] = useState<
-    Record<string, boolean>
-  >({});
-  const [deletingById, setDeletingById] = useState<Record<string, boolean>>({});
 
-  const loadUsers = useCallback(async () => {
-    const config = getAuthConfigOrFeedback(setFeedback);
-    if (!config) {
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const response = await axios.get<{ users?: unknown[] }>(
-        `${API_BASE_URL}/api/auth/users`,
-        config,
-      );
-
-      const normalizedUsers = Array.isArray(response.data.users)
-        ? response.data.users
-            .map((user) => normalizeManagedUser((user ?? {}) as RawApiUser))
-            .filter((user) => user.id && user.email)
-        : [];
-
-      setUsers(sortUsersByEmail(normalizedUsers));
-    } catch (error: unknown) {
-      setFeedback({
-        type: "error",
-        message: extractErrorMessage(error, "Failed to load users."),
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // One password form open at a time, under the user it belongs to.
+  const [resetUserId, setResetUserId] = useState<string | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => {
-    loadUsers();
-  }, [loadUsers]);
+    const controller = new AbortController();
+
+    api
+      .get<{ users?: unknown[] }>("/api/auth/users", {
+        signal: controller.signal,
+      })
+      .then((response) => {
+        const loaded = Array.isArray(response.data.users)
+          ? response.data.users
+              .map((user) => normalizeManagedUser((user ?? {}) as RawApiUser))
+              .filter((user) => user.id && user.email)
+          : [];
+        setUsers(sortUsersByEmail(loaded));
+        setStatus("ready");
+      })
+      .catch((error: unknown) => {
+        if (axios.isCancel(error)) return;
+        setLoadError(extractErrorMessage(error, "Couldn't load the users."));
+        setStatus("error");
+      });
+
+    return () => controller.abort();
+  }, [attempt]);
+
+  const retry = () => {
+    setStatus("loading");
+    setAttempt((current) => current + 1);
+  };
 
   const onCreateUser: SubmitHandler<CreateUserForm> = async (data) => {
-    const config = getAuthConfigOrFeedback(setFeedback);
-    if (!config) return;
-
     setAdding(true);
-    setFeedback(null);
 
     try {
-      const response = await axios.post<{ user?: unknown }>(
-        `${API_BASE_URL}/api/auth/users`,
+      const response = await api.post<{ user?: unknown }>(
+        "/api/auth/users",
         data,
-        config,
       );
-
       const createdUser = normalizeManagedUser(
         (response.data.user ?? {}) as RawApiUser,
       );
-
       if (!createdUser.id || !createdUser.email) {
-        throw new Error("Invalid user response from server");
+        throw new Error("The server sent back an unexpected reply.");
       }
 
-      setUsers((currentUsers) =>
+      setUsers((current) =>
         sortUsersByEmail([
-          ...currentUsers.filter((user) => user.id !== createdUser.id),
+          ...current.filter((user) => user.id !== createdUser.id),
           createdUser,
         ]),
       );
       reset();
-      setFeedback({
-        type: "success",
-        message: "User created successfully with role user.",
-      });
+      toast.success(`${createdUser.email} can now sign in.`);
     } catch (error: unknown) {
-      setFeedback({
-        type: "error",
-        message: extractErrorMessage(error, "Failed to create user."),
-      });
+      toast.error(extractErrorMessage(error, "Couldn't add the user."));
     } finally {
       setAdding(false);
     }
   };
 
-  const updatePasswordDraft = (userId: string, value: string) => {
-    setPasswordDrafts((current) => ({
-      ...current,
-      [userId]: value,
-    }));
+  const openPasswordForm = (userId: string) => {
+    setResetUserId(userId);
+    setNewPassword("");
+    setPasswordError(null);
   };
 
-  const togglePasswordVisibility = (userId: string) => {
-    setShowPasswords((current) => ({
-      ...current,
-      [userId]: !current[userId],
-    }));
+  const closePasswordForm = () => {
+    setResetUserId(null);
+    setNewPassword("");
+    setPasswordError(null);
   };
 
-  const savePassword = async (userId: string) => {
-    const draftPassword = (passwordDrafts[userId] ?? "").trim();
-    if (draftPassword.length < MIN_PASSWORD_LENGTH) {
-      setFeedback({
-        type: "error",
-        message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
-      });
+  const savePassword = async (
+    event: FormEvent<HTMLFormElement>,
+    user: ManagedUser,
+  ) => {
+    event.preventDefault();
+
+    const password = newPassword.trim();
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      setPasswordError(
+        `Use at least ${MIN_PASSWORD_LENGTH} characters for the password.`,
+      );
       return;
     }
 
-    const config = getAuthConfigOrFeedback(setFeedback);
-    if (!config) return;
-
-    setSavingPasswordById((current) => ({ ...current, [userId]: true }));
-    setFeedback(null);
+    setSavingPassword(true);
+    setPasswordError(null);
 
     try {
-      await axios.patch(
-        `${API_BASE_URL}/api/auth/users/${userId}/password`,
-        { password: draftPassword },
-        config,
-      );
-
-      setPasswordDrafts((current) => ({ ...current, [userId]: "" }));
-      setFeedback({
-        type: "success",
-        message: "Password updated successfully.",
-      });
+      await api.patch(`/api/auth/users/${user.id}/password`, { password });
+      closePasswordForm();
+      toast.success(`Password changed for ${user.email}.`);
     } catch (error: unknown) {
-      setFeedback({
-        type: "error",
-        message: extractErrorMessage(error, "Failed to update password."),
-      });
+      toast.error(extractErrorMessage(error, "Couldn't change the password."));
     } finally {
-      setSavingPasswordById((current) => ({ ...current, [userId]: false }));
+      setSavingPassword(false);
     }
   };
 
   const deleteUser = async (user: ManagedUser) => {
-    if (currentUser?.id === user.id) {
-      setFeedback({
-        type: "error",
-        message: "You cannot delete your own account.",
-      });
-      return;
-    }
+    const confirmed = await confirm({
+      title: `Remove ${user.email}?`,
+      message:
+        "They will no longer be able to sign in. This can't be undone, but you can add them again later.",
+      confirmLabel: "Remove user",
+      tone: "danger",
+    });
+    if (!confirmed) return;
 
-    const shouldDelete = window.confirm(`Delete ${user.email}?`);
-    if (!shouldDelete) {
-      return;
-    }
-
-    const config = getAuthConfigOrFeedback(setFeedback);
-    if (!config) return;
-
-    setDeletingById((current) => ({ ...current, [user.id]: true }));
-    setFeedback(null);
+    setDeletingId(user.id);
 
     try {
-      await axios.delete(`${API_BASE_URL}/api/auth/users/${user.id}`, config);
-      setUsers((currentUsers) =>
-        currentUsers.filter((existingUser) => existingUser.id !== user.id),
-      );
-      setFeedback({ type: "success", message: "User deleted successfully." });
+      await api.delete(`/api/auth/users/${user.id}`);
+      setUsers((current) => current.filter((u) => u.id !== user.id));
+      if (resetUserId === user.id) closePasswordForm();
+      toast.success(`${user.email} was removed.`);
     } catch (error: unknown) {
-      setFeedback({
-        type: "error",
-        message: extractErrorMessage(error, "Failed to delete user."),
-      });
+      toast.error(extractErrorMessage(error, "Couldn't remove the user."));
     } finally {
-      setDeletingById((current) => ({ ...current, [user.id]: false }));
+      setDeletingId(null);
     }
   };
 
   return (
-    <div className="cms-form-shell mx-auto w-full max-w-5xl">
-      <div className="cms-page-header">
-        <h1 className="cms-page-title">Users</h1>
-        <p className="cms-page-subtitle">
-          Add users, reset user passwords, and delete accounts. New users are
-          always created with the user role.
-        </p>
-      </div>
+    <>
+      <PageHeader
+        title="Users"
+        description="People who can sign in to this admin panel."
+      />
 
-      {feedback && (
-        <div
-          className={`mb-4 rounded-xl border px-4 py-3 text-sm font-semibold ${
-            feedback.type === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-              : "border-rose-200 bg-rose-50 text-rose-700"
-          }`}
-        >
-          {feedback.message}
+      <section className="cms-card mb-6" aria-labelledby="add-user-title">
+        <div className="cms-card-header">
+          <div>
+            <h2 id="add-user-title" className="cms-card-title m-0">
+              Add a user
+            </h2>
+            <p className="mt-0.5 mb-0 text-sm text-cms-text-subtle">
+              New users are editors: they can change website content, but can't
+              see orders, analytics or other users.
+            </p>
+          </div>
         </div>
-      )}
-
-      <section className="mb-6 rounded-xl border border-slate-200 bg-white p-4">
-        <h2 className="text-sm font-bold uppercase tracking-[0.08em] text-slate-600">
-          Add New User
-        </h2>
-        <p className="mt-1 text-sm text-slate-500">
-          Role is fixed to user and cannot be changed from this page.
-        </p>
 
         <form
-          className="mt-4 grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-start"
+          className="cms-card-body grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-start"
           onSubmit={handleSubmit(onCreateUser)}
+          noValidate
         >
           <RhfTextInput
-            label="Email"
+            label="Email address"
             path="email"
             register={register}
             errors={errors}
             type="email"
-            placeholder="new.user@example.com"
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-            labelClassName="mb-1 block text-sm text-slate-600"
-            errorClassName="mt-1 text-xs font-semibold text-rose-600"
+            autoComplete="off"
+            placeholder="name@example.com"
             registerOptions={{
-              required: "Email is required",
+              required: "Enter their email address",
               pattern: {
                 value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
-                message: "Invalid email address",
+                message: "That doesn't look like an email address",
               },
             }}
           />
 
-          <RhfTextInput
-            label="Password"
-            path="password"
-            register={register}
-            errors={errors}
-            type="password"
-            placeholder="Minimum 8 characters"
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-            labelClassName="mb-1 block text-sm text-slate-600"
-            errorClassName="mt-1 text-xs font-semibold text-rose-600"
-            registerOptions={{
-              required: "Password is required",
-              minLength: {
-                value: MIN_PASSWORD_LENGTH,
-                message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters`,
-              },
-            }}
-          />
+          <div>
+            <label htmlFor="new-user-password" className="cms-label">
+              Password
+            </label>
+            <PasswordInput
+              id="new-user-password"
+              autoComplete="new-password"
+              aria-invalid={errors.password ? true : undefined}
+              aria-describedby="new-user-password-help"
+              {...register("password", {
+                required: "Choose a password for them",
+                minLength: {
+                  value: MIN_PASSWORD_LENGTH,
+                  message: `Use at least ${MIN_PASSWORD_LENGTH} characters`,
+                },
+              })}
+            />
+            <p
+              id="new-user-password-help"
+              className={errors.password ? "cms-field-error" : "cms-hint"}
+            >
+              {errors.password?.message ??
+                `At least ${MIN_PASSWORD_LENGTH} characters. You'll need to pass it on to them yourself.`}
+            </p>
+          </div>
 
+          {/* The top margin lines the button up with the inputs, below their labels. */}
           <button
             type="submit"
-            className="cms-btn-primary h-10.5"
+            className="cms-btn-primary md:mt-6.5"
             disabled={adding}
           >
-            {adding ? "Adding..." : "Add user"}
+            {adding ? (
+              <span className="cms-spinner" aria-hidden="true" />
+            ) : (
+              <Icon name="plus" size={16} />
+            )}
+            {adding ? "Adding…" : "Add user"}
           </button>
         </form>
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-bold uppercase tracking-[0.08em] text-slate-600">
-            Existing Users
+      <section className="cms-card" aria-labelledby="user-list-title">
+        <div className="cms-card-header">
+          <h2
+            id="user-list-title"
+            className="cms-card-title m-0 flex items-center gap-2"
+          >
+            People with access
+            {status === "ready" && (
+              <span className="cms-count">{users.length}</span>
+            )}
           </h2>
-          <span className="text-xs font-semibold text-slate-500">
-            {users.length} total
-          </span>
         </div>
 
-        {loading ? (
-          <p className="text-sm text-slate-500">Loading users...</p>
-        ) : users.length === 0 ? (
-          <p className="text-sm text-slate-500">No users found.</p>
-        ) : (
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full min-w-225 border-collapse text-sm">
-              <thead className="bg-slate-100/80 text-slate-600">
-                <tr>
-                  <th className="px-4 py-3 text-left font-semibold">Email</th>
-                  <th className="px-4 py-3 text-left font-semibold">Role</th>
-                  <th className="px-4 py-3 text-left font-semibold">
-                    Password
-                  </th>
-                  <th className="px-4 py-3 text-left font-semibold">Action</th>
-                </tr>
-              </thead>
+        {status === "loading" && <ListSkeleton />}
 
-              <tbody className="divide-y divide-slate-200 bg-white">
-                {users.map((user) => {
-                  const isCurrentUser = currentUser?.id === user.id;
-                  const isSavingPassword = Boolean(savingPasswordById[user.id]);
-                  const isDeleting = Boolean(deletingById[user.id]);
+        {status === "error" && (
+          <EmptyState
+            tone="error"
+            icon="alert"
+            title="Couldn't load the users"
+            text={loadError}
+            action={
+              <button
+                type="button"
+                className="cms-btn-secondary"
+                onClick={retry}
+              >
+                <Icon name="refresh" size={16} />
+                Try again
+              </button>
+            }
+          />
+        )}
 
-                  return (
-                    <tr key={user.id} className="align-top">
-                      <td className="px-4 py-3">
-                        <p className="font-semibold text-slate-800">
-                          {user.email}
-                        </p>
+        {status === "ready" && users.length === 0 && (
+          <EmptyState
+            icon="users"
+            title="No users yet"
+            text="Add the first one with the form above."
+          />
+        )}
+
+        {status === "ready" && users.length > 0 && (
+          <ul className="m-0 list-none divide-y divide-cms-border p-0">
+            {users.map((user) => {
+              const isCurrentUser = currentUserId === user.id;
+              const isDeleting = deletingId === user.id;
+              const isResetOpen = resetUserId === user.id;
+              const passwordFieldId = `password-${user.id}`;
+
+              return (
+                <li key={user.id} className="px-5 py-3.5">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <span
+                      className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-cms-primary-soft text-sm font-semibold text-cms-primary uppercase"
+                      aria-hidden="true"
+                    >
+                      {user.email.charAt(0)}
+                    </span>
+
+                    <div className="min-w-0 flex-1 basis-48">
+                      <p className="m-0 flex items-center gap-2 font-medium text-cms-text">
+                        <span className="truncate">{user.email}</span>
                         {isCurrentUser && (
-                          <p className="mt-1 text-xs text-slate-500">
-                            Current account
-                          </p>
+                          <span className="cms-badge cms-badge-primary">
+                            You
+                          </span>
                         )}
-                      </td>
+                      </p>
+                      <p className="m-0 text-xs text-cms-text-subtle">
+                        {ROLE_TEXT[user.role]}
+                      </p>
+                    </div>
 
-                      <td className="px-4 py-3">
-                        <span
-                          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
-                            user.role === "admin"
-                              ? "bg-indigo-100 text-indigo-700"
-                              : "bg-slate-100 text-slate-700"
-                          }`}
-                        >
-                          {user.role}
-                        </span>
-                      </td>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        className="cms-btn-secondary cms-btn-sm"
+                        onClick={() =>
+                          isResetOpen
+                            ? closePasswordForm()
+                            : openPasswordForm(user.id)
+                        }
+                        aria-expanded={isResetOpen}
+                      >
+                        <Icon name="lock" size={14} />
+                        Change password
+                      </button>
 
-                      <td className="px-4 py-3">
-                        <div className="grid gap-2 md:grid-cols-[1fr_auto_auto]">
-                          <input
-                            type={showPasswords[user.id] ? "text" : "password"}
-                            value={passwordDrafts[user.id] ?? ""}
-                            onChange={(event) =>
-                              updatePasswordDraft(user.id, event.target.value)
-                            }
-                            placeholder="Enter a new password"
-                            className="min-w-60"
+                      <button
+                        type="button"
+                        className="cms-icon-btn cms-icon-btn-danger"
+                        onClick={() => deleteUser(user)}
+                        disabled={isDeleting || isCurrentUser}
+                        aria-label={`Remove ${user.email}`}
+                        title={
+                          isCurrentUser
+                            ? "You can't remove your own account"
+                            : "Remove user"
+                        }
+                      >
+                        {isDeleting ? (
+                          <span className="cms-spinner" aria-hidden="true" />
+                        ) : (
+                          <Icon name="trash" size={16} />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  {isResetOpen && (
+                    <form
+                      className="mt-3 rounded-lg border border-cms-border bg-cms-surface-soft p-4"
+                      onSubmit={(event) => savePassword(event, user)}
+                      noValidate
+                    >
+                      <label htmlFor={passwordFieldId} className="cms-label">
+                        New password for {user.email}
+                      </label>
+                      <div className="flex flex-wrap items-start gap-2">
+                        <div className="min-w-56 flex-1">
+                          <PasswordInput
+                            id={passwordFieldId}
+                            autoFocus
+                            autoComplete="new-password"
+                            value={newPassword}
+                            onChange={(event) => {
+                              setNewPassword(event.target.value);
+                              setPasswordError(null);
+                            }}
+                            aria-invalid={passwordError ? true : undefined}
+                            aria-describedby={`${passwordFieldId}-help`}
                           />
-
-                          <button
-                            type="button"
-                            className="cms-btn-secondary"
-                            onClick={() => togglePasswordVisibility(user.id)}
-                          >
-                            {showPasswords[user.id] ? "Hide" : "View"}
-                          </button>
-
-                          <button
-                            type="button"
-                            className="cms-btn-primary"
-                            onClick={() => savePassword(user.id)}
-                            disabled={isSavingPassword}
-                          >
-                            {isSavingPassword ? "Saving..." : "Update password"}
-                          </button>
                         </div>
-                      </td>
-
-                      <td className="px-4 py-3">
+                        <button
+                          type="submit"
+                          className="cms-btn-primary"
+                          disabled={savingPassword}
+                        >
+                          {savingPassword && (
+                            <span className="cms-spinner" aria-hidden="true" />
+                          )}
+                          {savingPassword ? "Saving…" : "Save password"}
+                        </button>
                         <button
                           type="button"
-                          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 disabled:cursor-not-allowed disabled:opacity-60"
-                          onClick={() => deleteUser(user)}
-                          disabled={isDeleting || isCurrentUser}
+                          className="cms-btn-ghost"
+                          onClick={closePasswordForm}
+                          disabled={savingPassword}
                         >
-                          {isDeleting ? "Deleting..." : "Delete user"}
+                          Cancel
                         </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      </div>
+                      <p
+                        id={`${passwordFieldId}-help`}
+                        className={
+                          passwordError ? "cms-field-error" : "cms-hint"
+                        }
+                      >
+                        {passwordError ??
+                          `At least ${MIN_PASSWORD_LENGTH} characters. Their old password stops working straight away.`}
+                      </p>
+                    </form>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         )}
       </section>
-    </div>
+    </>
   );
 };
 

@@ -1,47 +1,28 @@
 import type { FieldErrors, FieldValues } from "react-hook-form";
+import { getFieldErrorMessage } from "./fieldError";
 
 type RhfFieldErrorProps<TFieldValues extends FieldValues> = {
   errors?: FieldErrors<TFieldValues>;
   path: string;
+  /** Lets the input point at this message with `aria-describedby`. */
+  id?: string;
   className?: string;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function getValueAtPath(source: unknown, path: string): unknown {
-  return path.split(".").reduce<unknown>((current, segment) => {
-    if (!isRecord(current)) {
-      return undefined;
-    }
-
-    return current[segment];
-  }, source);
-}
 
 const RhfFieldError = <TFieldValues extends FieldValues>({
   errors,
   path,
-  className = "mt-1 text-xs text-red-600",
+  id,
+  className = "cms-field-error",
 }: RhfFieldErrorProps<TFieldValues>) => {
-  if (!errors) {
-    return null;
-  }
+  const message = getFieldErrorMessage(errors, path);
+  if (!message) return null;
 
-  const errorNode = getValueAtPath(errors, path);
-
-  if (!isRecord(errorNode)) {
-    return null;
-  }
-
-  const message = errorNode.message;
-
-  if (typeof message !== "string" || message.trim().length === 0) {
-    return null;
-  }
-
-  return <p className={className}>{message}</p>;
+  return (
+    <p id={id} className={className} role="alert">
+      {message}
+    </p>
+  );
 };
 
 export default RhfFieldError;

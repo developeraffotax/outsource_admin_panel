@@ -1,194 +1,100 @@
-import { createEmptyServiceCard } from "../home-form.types";
 import { useFieldArray, useWatch } from "react-hook-form";
+import { createEmptyServiceCard } from "../home-form.types";
 import type { HomeSectionProps } from "./section-props.types";
+import { EditorSection } from "../../shared/EditorSection";
+import { Repeater, RepeaterItem } from "../../shared/Repeater";
 import RhfImageUploadField from "../../shared/RhfImageUploadField";
 import RhfTextInput from "../../shared/RhfTextInput";
 import RhfTextarea from "../../shared/RhfTextarea";
 
-const ServiceSection = ({
-  register,
-  errors,
-  control,
-  savedImages,
-}: HomeSectionProps) => {
+const ServiceSection = ({ register, errors, control }: HomeSectionProps) => {
   const { fields, append, remove } = useFieldArray({
     control,
     name: "serviceCards",
   });
 
-  const serviceCards = useWatch({
-    control,
-    name: "serviceCards",
-  });
+  const serviceCards = useWatch({ control, name: "serviceCards" });
 
   return (
-    <section className="cms-section-card overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div className="cms-section-header flex items-center gap-3 border-b border-slate-100 bg-slate-50/80 px-5 py-3.5">
-        <span className="cms-section-accent h-4 w-1 rounded-full bg-indigo-500"></span>
-        <h2 className="cms-section-title text-sm font-semibold uppercase tracking-wide text-slate-700">
-          Service section
-        </h2>
-      </div>
-      <div className="cms-section-body space-y-4 p-5">
-        <RhfTextInput
-          label="Heading"
-          path="headingService"
-          register={register}
-          errors={errors}
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-          labelClassName="mb-1 block text-sm font-medium text-slate-700"
-        />
+    <EditorSection
+      title="Services"
+      description="The services heading and one card for each service you offer."
+    >
+      <RhfTextInput
+        label="Heading"
+        path="headingService"
+        register={register}
+        errors={errors}
+      />
+      <RhfTextarea
+        label="Description"
+        path="descriptionService"
+        register={register}
+        errors={errors}
+      />
 
-        <RhfTextarea
-          label="Description"
-          path="descriptionService"
-          register={register}
-          errors={errors}
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-          labelClassName="mb-1 block text-sm font-medium text-slate-700"
-        />
-
-        <div className="cms-subsection-card space-y-3 rounded-lg border border-slate-200 bg-slate-50/50 p-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Card section ({fields.length})
-          </h3>
-
-          {fields.map((field, index) => {
-            const serviceCardSummary =
-              serviceCards?.[index]?.titleServiceCard?.trim();
-            const existingServiceCardImage =
-              serviceCards?.[index]?.existingServiceCardImage ||
-              savedImages?.[`imgServiceCard_${index}`];
-
-            return (
-              <details
-                key={field.id}
-                className="cms-accordion group rounded-lg border border-slate-200 bg-white"
-              >
-                <summary className="cms-accordion-summary w-full flex cursor-pointer items-center justify-between px-4 py-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50">
-                  <span>
-                    {serviceCardSummary || `Service card ${index + 1}`}
-                  </span>
-                  <button
-                    type="button"
-                    className="rounded px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      remove(index);
-                    }}
-                  >
-                    Remove
-                  </button>
-                  <svg
-                    className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M19 9l-7 7-7-7"
-                    />
-                  </svg>
-                </summary>
-
-                <div className="cms-accordion-content space-y-4 border-t border-slate-100 p-4">
-                  <div>
-                    <input
-                      type="hidden"
-                      {...register(
-                        `serviceCards.${index}.existingServiceCardImage`,
-                      )}
-                    />
-                    <RhfImageUploadField
-                      id={`service-card-${index}-imgServiceCard`}
-                      label="Card image"
-                      path={`serviceCards.${index}.imgServiceCard`}
-                      register={register}
-                      errors={errors}
-                      previewValue={existingServiceCardImage}
-                      previewAlt="Current card image"
-                      errorClassName="mt-1 text-sm text-red-600"
-                    />
-                  </div>
-
-                  <RhfTextInput
-                    label="Title"
-                    path={`serviceCards.${index}.titleServiceCard`}
-                    register={register}
-                    errors={errors}
-                    className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                    labelClassName="mb-1 block text-sm font-medium text-slate-700"
-                  />
-
-                  <RhfTextarea
-                    label="Description"
-                    path={`serviceCards.${index}.descriptionServiceCard`}
-                    register={register}
-                    errors={errors}
-                    className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                    labelClassName="mb-1 block text-sm font-medium text-slate-700"
-                  />
-
-                  <RhfTextInput
-                    label="Button text"
-                    path={`serviceCards.${index}.buttontxtServiceCard`}
-                    register={register}
-                    errors={errors}
-                    className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                    labelClassName="mb-1 block text-sm font-medium text-slate-700"
-                  />
-
-                  <div>
-                    <label
-                      htmlFor={`service-card-${index}-pglink`}
-                      className="mb-1 block text-sm font-medium text-slate-700"
-                    >
-                      Page link
-                    </label>
-                    <input
-                      id={`service-card-${index}-pglink`}
-                      type="text"
-                      className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                      placeholder="/services/example"
-                      {...register(`serviceCards.${index}.pglink`)}
-                    />
-                    {(
-                      errors.serviceCards?.[index]?.pglink as {
-                        message?: string;
-                      }
-                    )?.message && (
-                      <p className="mt-1 text-sm text-red-600">
-                        {
-                          (
-                            errors.serviceCards?.[index]?.pglink as {
-                              message?: string;
-                            }
-                          ).message
-                        }
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </details>
-            );
-          })}
-
-          <div className="flex justify-end">
-            <button
-              type="button"
-              className="cms-btn-secondary"
-              onClick={() => append(createEmptyServiceCard())}
-            >
-              + Add service card
-            </button>
-          </div>
-        </div>
-      </div>
-    </section>
+      <Repeater
+        title="Service cards"
+        count={fields.length}
+        addLabel="Add service card"
+        onAdd={() => append(createEmptyServiceCard())}
+        emptyText="No service cards yet."
+      >
+        {fields.map((field, index) => (
+          <RepeaterItem
+            key={field.id}
+            index={index}
+            title={serviceCards?.[index]?.titleServiceCard}
+            fallbackTitle={`Service card ${index + 1}`}
+            itemName="service card"
+            onRemove={() => remove(index)}
+          >
+            <input
+              type="hidden"
+              {...register(`serviceCards.${index}.existingServiceCardImage`)}
+            />
+            <div className="cms-field-grid">
+              <RhfTextInput
+                label="Title"
+                path={`serviceCards.${index}.titleServiceCard`}
+                register={register}
+                errors={errors}
+              />
+              <RhfTextInput
+                label="Button text"
+                path={`serviceCards.${index}.buttontxtServiceCard`}
+                register={register}
+                errors={errors}
+              />
+              <RhfTextarea
+                label="Description"
+                path={`serviceCards.${index}.descriptionServiceCard`}
+                register={register}
+                errors={errors}
+                containerClassName="md:col-span-2"
+              />
+              <RhfTextInput
+                label="Button link"
+                hint="Where the button goes, e.g. /service/bookkeeping"
+                placeholder="/service/example"
+                path={`serviceCards.${index}.pglink`}
+                register={register}
+                errors={errors}
+              />
+              <RhfImageUploadField
+                id={`service-card-${index}-imgServiceCard`}
+                label="Card image"
+                path={`serviceCards.${index}.imgServiceCard`}
+                register={register}
+                errors={errors}
+                previewValue={serviceCards?.[index]?.existingServiceCardImage}
+                previewAlt="Service card image"
+              />
+            </div>
+          </RepeaterItem>
+        ))}
+      </Repeater>
+    </EditorSection>
   );
 };
 

@@ -1,194 +1,193 @@
-import { useForm, useFieldArray } from "react-hook-form";
-import axios from "axios";
-import { useRef, useEffect, useState, type MouseEvent } from "react";
-import type { ServicesForm } from "./sections/ServicesProps";
+import { useState } from "react";
+import { flushSync } from "react-dom";
+import { useFieldArray, useForm, type FieldErrors } from "react-hook-form";
+import { EmptyState } from "../../ui/EmptyState";
+import { EditorForm } from "../shared/EditorForm";
+import { EditorPage } from "../shared/EditorPage";
+import { useContentLoader } from "../shared/useContentLoader";
+import { useSaveContent } from "../shared/useSaveContent";
 import ServiceItem from "./sections/ServiceItem";
+import type { ServicesForm } from "./sections/ServicesProps";
+import ServicePicker from "./ServicePicker";
 import {
   appendServicesImages,
   buildServicesTextData,
   createEmptyService,
+  findRemovedSlugs,
   type ExistingService,
 } from "./services-form.helpers";
-import { API_BASE_URL } from "../../../config/api";
-import { CmsSaveBar } from "../shared/CmsSaveBar";
 
-const SAVE_MESSAGE_TIMEOUT_MS = 4000;
+const CONTENT_PATH = "/api/content/services";
+
+const hasServices = (content: unknown): content is ExistingService[] =>
+  Array.isArray(content) && content.length > 0;
+
+// Keys for the service panels (see `serviceKeys` below).
+let lastPanelKey = 0;
+const newPanelKey = () => {
+  lastPanelKey += 1;
+  return `service-panel-${lastPanelKey}`;
+};
 
 const Servicess = () => {
+  // What is saved right now: tells which services are live on the website,
+  // and which ones a save has to delete.
+  const [savedServices, setSavedServices] = useState<ExistingService[]>([]);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [panelKeys, setPanelKeys] = useState<string[]>([]);
+
+  const methods = useForm<ServicesForm>({ defaultValues: { services: [] } });
   const {
     control,
     register,
-    handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<ServicesForm>();
+  } = methods;
 
   const { fields, append, remove } = useFieldArray({
     control,
     name: "services",
   });
 
-  const [saving, setSaving] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [saveMessage, setSaveMessage] = useState<string | null>(null);
-  const [savedServices, setSavedServices] = useState<ExistingService[]>([]);
-  const saveMessageTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // One React key per service panel. `field.id` cannot be the key: it changes
+  // every time the form is refilled, so saving would remount every panel and
+  // close the section being edited. These keys only change when a service is
+  // added or removed. (`field.id` covers a service that Discard brings back.)
+  const serviceKeys = fields.map(
+    (field, index) => panelKeys[index] ?? field.id,
+  );
+  const activeIndex = Math.min(selectedIndex, fields.length - 1);
+  const savedSlugs = savedServices.map((service) => service.slug);
 
-  useEffect(() => {
-    const loadContent = async () => {
-      try {
-        const res = await axios.get(`${API_BASE_URL}/api/content/services`);
-        const services = res.data.content;
-        if (!Array.isArray(services) || services.length === 0) return;
-        setSavedServices(services as ExistingService[]);
-        reset({ services });
-      } catch (err) {
-        console.warn("Failed to load content:", err);
-        setSaveMessage("Could not load saved content. Showing defaults.");
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadContent();
-  }, [reset]);
-
-  const showSaveMessage = (msg: string) => {
-    setSaveMessage(msg);
-    if (saveMessageTimer.current) clearTimeout(saveMessageTimer.current);
-    saveMessageTimer.current = setTimeout(
-      () => setSaveMessage(null),
-      SAVE_MESSAGE_TIMEOUT_MS,
+  // Fills the form from saved content: on first load and again after a save,
+  // so the form always mirrors what is live (and counts as "no changes").
+  const applyContent = (content: ExistingService[]) => {
+    setSavedServices(content);
+    // The form is filled with the raw content: an image field holds the saved
+    // URL until a new file is chosen, hence the cast to the form's types.
+    reset({ services: content as unknown as ServicesForm["services"] });
+    setPanelKeys(
+      content.map((_, index) => serviceKeys[index] ?? newPanelKey()),
     );
   };
 
-  useEffect(() => {
-    return () => {
-      if (saveMessageTimer.current) clearTimeout(saveMessageTimer.current);
-    };
-  }, []);
-
-  const handleRemoveService = (
-    event: MouseEvent<HTMLButtonElement>,
-    index: number,
-  ) => {
-    event.preventDefault();
-    event.stopPropagation();
-    remove(index);
-  };
+  const { status, retry } = useContentLoader<ExistingService[]>(
+    CONTENT_PATH,
+    (content) => {
+      if (hasServices(content)) applyContent(content);
+    },
+  );
+  const { saving, save } = useSaveContent();
 
   const onSubmit = async (data: ServicesForm) => {
-    setSaving(true);
-    setSaveMessage(null);
-    try {
-      const token = localStorage.getItem("token");
-      const formData = new FormData();
+    const formData = new FormData();
+    // All text goes as JSON; images follow under indexed field names.
+    formData.append("services", JSON.stringify(buildServicesTextData(data)));
+    appendServicesImages(formData, data);
+    // The server keeps every service it is not told to delete, so removing one
+    // here only takes effect because its slug is named.
+    formData.append(
+      "removedSlugs",
+      JSON.stringify(findRemovedSlugs(savedServices, data)),
+    );
 
-      // Send all text data as JSON
-      const textData = buildServicesTextData(data, savedServices);
-      formData.append("services", JSON.stringify(textData));
+    const result = await save<ExistingService[]>(
+      CONTENT_PATH,
+      formData,
+      "Services",
+    );
+    if (!result.ok) return;
 
-      // Append images with indexed names
-      appendServicesImages(formData, data);
+    const content = result.content;
+    if (!hasServices(content)) return;
 
-      const response = await axios.post(
-        `${API_BASE_URL}/api/content/services`,
-        formData,
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        },
-      );
-      const content = response.data?.content;
-      if (Array.isArray(content)) {
-        setSavedServices(content as ExistingService[]);
-      }
-      showSaveMessage("Saved successfully!");
-    } catch (err: unknown) {
-      const message =
-        (err as { response?: { data?: { error?: string } } })?.response?.data
-          ?.error ?? "Failed to save. Please try again.";
-      showSaveMessage(message);
-    } finally {
-      setSaving(false);
-    }
+    // Rendered before this returns: EditorForm re-opens the rows that were open
+    // on the next frame, which is too early unless the refilled rows exist.
+    flushSync(() => {
+      applyContent(content);
+      // Stay on the service that was being edited.
+      setSelectedIndex((current) => {
+        const slug = data.services[current]?.slug;
+        const savedIndex = slug
+          ? content.findIndex((service) => service.slug === slug)
+          : -1;
+        return savedIndex >= 0
+          ? savedIndex
+          : Math.min(current, content.length - 1);
+      });
+    });
   };
 
-  if (loading) {
-    return (
-      <div className=" mx-auto w-full max-w-6xl">
-        <p className="text-sm text-slate-500">Loading...</p>
-      </div>
-    );
-  }
+  // Only one service is on screen, so an invalid field may be in a hidden one.
+  // Show that service before EditorForm scrolls to the field.
+  const showServiceWithError = (formErrors: FieldErrors<ServicesForm>) => {
+    const list = formErrors.services;
+    if (!Array.isArray(list)) return;
+    const index = list.findIndex(Boolean);
+    if (index >= 0) flushSync(() => setSelectedIndex(index));
+  };
+
+  const addService = () => {
+    append(createEmptyService());
+    setPanelKeys([...serviceKeys, newPanelKey()]);
+    setSelectedIndex(fields.length);
+  };
+
+  const removeService = (index: number) => {
+    remove(index);
+    setPanelKeys(serviceKeys.filter((_, keyIndex) => keyIndex !== index));
+    // Show the service that takes its place, or the new last one.
+    setSelectedIndex(Math.max(0, Math.min(index, fields.length - 2)));
+  };
 
   return (
-    <div className="  mx-auto w-full max-w-6xl">
-       <div className="cms-page-header">
-        <h1 className="cms-page-title">Services</h1>
-        <p className="cms-page-subtitle">
-          Edit the content displayed on your public Services page.
-        </p>
-      </div>
-      <form className="space-y-6" onSubmit={handleSubmit(onSubmit)}>
-        <CmsSaveBar saving={saving} saveMessage={saveMessage} />
+    <EditorPage
+      title="Services"
+      description="Every service has its own page on the website. Choose a service to edit its page. Changes go live when you save."
+      livePath="/services"
+      status={status}
+      onRetry={retry}
+    >
+      <EditorForm
+        methods={methods}
+        onSubmit={onSubmit}
+        saving={saving}
+        onInvalid={showServiceWithError}
+      >
+        <ServicePicker
+          control={control}
+          serviceKeys={serviceKeys}
+          selectedIndex={activeIndex}
+          onSelect={setSelectedIndex}
+          onAdd={addService}
+        />
 
-        <details className="cms-accordion group overflow-hidden rounded-lg border border-slate-200 bg-white">
-          <summary className="cms-accordion-summary flex cursor-pointer items-center justify-between px-4 py-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50">
-            <span>Service pages ({fields.length})</span>
-            <svg
-              className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M19 9l-7 7-7-7"
-              />
-            </svg>
-          </summary>
-
-          <div className="cms-accordion-content space-y-4 border-t border-slate-100 p-3">
-            {fields.map((field, index) => (
-              <details
-                key={field.id}
-                className="cms-accordion group rounded-lg border border-slate-200 bg-white"
-              >
-                <summary className="cms-accordion-summary flex cursor-pointer items-center justify-between px-4 py-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50">
-                  <span>{`Service ${index + 1}`}</span>
-                  <button
-                    type="button"
-                    onClick={(event) => handleRemoveService(event, index)}
-                    className="text-xs text-red-500 hover:text-red-700"
-                  >
-                    Remove
-                  </button>
-                </summary>
-                <div className="cms-accordion-content border-t border-slate-100 p-4">
-                  <ServiceItem
-                    index={index}
-                    register={register}
-                    errors={errors}
-                    control={control}
-                  />
-                </div>
-              </details>
-            ))}
-
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => append(createEmptyService())}
-                className="cms-btn-secondary"
-              >
-                + Add service
-              </button>
-            </div>
+        {fields.length === 0 ? (
+          <div className="cms-card">
+            <EmptyState
+              icon="services"
+              title="No services yet"
+              text="Add a service to create its page on the website."
+            />
           </div>
-        </details>
-      </form>
-    </div>
+        ) : (
+          <div>
+            {serviceKeys.map((key, index) => (
+              <ServiceItem
+                key={key}
+                index={index}
+                register={register}
+                errors={errors}
+                control={control}
+                selected={index === activeIndex}
+                savedSlugs={savedSlugs}
+                onRemove={() => removeService(index)}
+              />
+            ))}
+          </div>
+        )}
+      </EditorForm>
+    </EditorPage>
   );
 };
 

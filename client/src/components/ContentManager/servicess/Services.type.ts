@@ -26,6 +26,13 @@ export type PricingSection = {
   plans: PricingPlan[];
 };
 
+/**
+ * An image field. It holds the saved image's URL until a new file is chosen,
+ * and the chosen file after that. So every card carries its own image: nothing
+ * is looked up by list position, which changes when a card is removed.
+ */
+export type ImageValue = FileList | string;
+
 export type FormValues = {
   slug: string;
   title: string;
@@ -34,12 +41,12 @@ export type FormValues = {
   description: string;
   descriptiontwo: string;
   buttonText: string;
-  img?: FileList;
-  bgimg?: FileList;
+  img?: ImageValue;
+  bgimg?: ImageValue;
   WhatYouGet: {
     heading: string;
     card: {
-      img?: FileList;
+      img?: ImageValue;
       title: string;
       description: string;
     }[];
@@ -48,7 +55,7 @@ export type FormValues = {
     heading: string;
     highlightheading: string;
     stepCard: {
-      imgSrc?: FileList;
+      imgSrc?: ImageValue;
       title: string;
       description: string;
     }[];
@@ -60,9 +67,9 @@ export type FormValues = {
   };
   WhyChooseUs: {
     heading: string;
-    img?: FileList;
+    img?: ImageValue;
     card: {
-      img?: FileList;
+      img?: ImageValue;
       title: string;
       description: string;
     }[];
@@ -71,9 +78,9 @@ export type FormValues = {
   statics: {
     heading: string;
     description: string;
-    img?: FileList;
+    img?: ImageValue;
     card: {
-      img?: FileList;
+      img?: ImageValue;
       title: string;
       description: string;
     }[];
@@ -82,13 +89,13 @@ export type FormValues = {
     heading: string;
     descriptionone: string;
     descriptiontwo: string;
-    img?: FileList;
+    img?: ImageValue;
   };
   WhoData: {
     heading: string;
     descriptionone: string;
     descriptiontwo: string;
-    img?: FileList;
+    img?: ImageValue;
   };
   Pricing: PricingSection;
 }[];

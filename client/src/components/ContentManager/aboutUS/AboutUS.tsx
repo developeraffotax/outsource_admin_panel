@@ -1,202 +1,77 @@
+import { useState } from "react";
 import { useForm } from "react-hook-form";
-import axios from "axios";
-import AboutUsSection from "./sections/AboutUsSection";
 import type { FormValues } from "./about-Form.types";
 import type { SavedImages } from "./sections/AboutUsProp";
-import { useRef } from "react";
-
-import { useEffect, useState } from "react";
+import AboutUsSection from "./sections/AboutUsSection";
 import OurStory from "./sections/OurStory";
 import OurValue from "./sections/OurValue";
-import { API_BASE_URL } from "../../../config/api";
-import { CmsSaveBar } from "../shared/CmsSaveBar";
+import { EditorForm } from "../shared/EditorForm";
+import { EditorPage } from "../shared/EditorPage";
+import { useContentLoader } from "../shared/useContentLoader";
+import { useSaveContent } from "../shared/useSaveContent";
 import {
   buildAboutUsFormData,
   mapAboutUsFormDefaults,
   mapAboutUsSavedImages,
 } from "./aboutUS.helpers";
 
-const SAVE_MESSAGE_TIMEOUT_MS = 4000;
+// Shape of the saved content, as the helpers read it.
+type AboutUsContent = Parameters<typeof mapAboutUsFormDefaults>[0];
 
 const AboutUS = () => {
+  // Saved image URLs by backend field name: shown as previews, and sent back
+  // on save so images that were not replaced are kept.
+  const [savedImages, setSavedImages] = useState<SavedImages>({});
+
+  const methods = useForm<FormValues>({
+    defaultValues: mapAboutUsFormDefaults({}),
+  });
   const {
     control,
     register,
-    handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<FormValues>();
+  } = methods;
 
-  const [saving, setSaving] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [saveMessage, setSaveMessage] = useState<string | null>(null);
-  const [savedImages, setSavedImages] = useState<SavedImages>({});
-  const saveMessageTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    const loadContent = async () => {
-      try {
-        const res = await axios.get(`${API_BASE_URL}/api/content/about-us`);
-        const c = res.data.content;
-        if (!c) return;
-
-        setSavedImages(mapAboutUsSavedImages(c));
-        reset(mapAboutUsFormDefaults(c));
-      } catch (err) {
-        console.warn("Failed to load content:", err);
-        setSaveMessage("Could not load saved content. Showing defaults.");
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadContent();
-  }, [reset]);
-
-  const showSaveMessage = (msg: string) => {
-    setSaveMessage(msg);
-    if (saveMessageTimer.current) clearTimeout(saveMessageTimer.current);
-    saveMessageTimer.current = setTimeout(() => {
-      setSaveMessage(null);
-    }, SAVE_MESSAGE_TIMEOUT_MS);
+  // Fills the form from saved content: on first load and again after a save,
+  // so the form always mirrors what is live (and counts as "no changes").
+  const applyContent = (content: AboutUsContent | null | undefined) => {
+    if (!content || Object.keys(content).length === 0) return;
+    setSavedImages(mapAboutUsSavedImages(content));
+    reset(mapAboutUsFormDefaults(content));
   };
 
-  useEffect(() => {
-    return () => {
-      if (saveMessageTimer.current) clearTimeout(saveMessageTimer.current);
-    };
-  }, []);
+  const { status, retry } = useContentLoader<AboutUsContent | null>(
+    "/api/content/about-us",
+    applyContent,
+  );
+  const { saving, save } = useSaveContent();
 
   const onSubmit = async (data: FormValues) => {
-    setSaving(true);
-    setSaveMessage(null);
-    try {
-      const token = localStorage.getItem("token");
-      const formData = buildAboutUsFormData(data, savedImages);
-
-      const response = await axios.post(
-        `${API_BASE_URL}/api/content/about-us`,
-        formData,
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        },
-      );
-      setSavedImages(mapAboutUsSavedImages(response.data?.content));
-      showSaveMessage("Saved successfully!");
-    } catch (err: unknown) {
-      const message =
-        (err as { response?: { data?: { error?: string } } })?.response?.data
-          ?.error ?? "Failed to save. Please try again.";
-      showSaveMessage(message);
-    } finally {
-      setSaving(false);
-    }
+    const result = await save<AboutUsContent>(
+      "/api/content/about-us",
+      buildAboutUsFormData(data, savedImages),
+      "About us",
+    );
+    if (result.ok) applyContent(result.content);
   };
 
-  if (loading) {
-    return (
-      <div className="  mx-auto w-full max-w-6xl">
-        <p className="text-sm text-slate-500">Loading...</p>
-      </div>
-    );
-  }
+  const sectionProps = { register, errors, control, savedImages };
 
   return (
-    <div className="  mx-auto w-full max-w-6xl">
-      <div className="cms-page-header">
-        <h1 className="cms-page-title">About Us</h1>
-        <p className="cms-page-subtitle">
-          Edit the content displayed on your public About Us page.
-        </p>
-      </div>
-      <form
-        className="space-y-6"
-        action="post"
-        onSubmit={handleSubmit(onSubmit)}
-      >
-        <CmsSaveBar saving={saving} saveMessage={saveMessage} />
-
-        <details className="cms-accordion group overflow-hidden rounded-lg border border-slate-200 bg-white">
-          <summary className="cms-accordion-summary flex cursor-pointer items-center justify-between px-4 py-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50">
-            <span>About us section</span>
-            <svg
-              className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M19 9l-7 7-7-7"
-              />
-            </svg>
-          </summary>
-          <div className="cms-accordion-content border-t border-slate-100 p-3">
-            <AboutUsSection
-              register={register}
-              errors={errors}
-              control={control}
-              savedImages={savedImages}
-            />
-          </div>
-        </details>
-
-        <details className="cms-accordion group overflow-hidden rounded-lg border border-slate-200 bg-white">
-          <summary className="cms-accordion-summary flex cursor-pointer items-center justify-between px-4 py-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50">
-            <span>Our story section</span>
-            <svg
-              className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M19 9l-7 7-7-7"
-              />
-            </svg>
-          </summary>
-          <div className="cms-accordion-content border-t border-slate-100 p-3">
-            <OurStory
-              register={register}
-              errors={errors}
-              control={control}
-              savedImages={savedImages}
-            />
-          </div>
-        </details>
-
-        <details className="cms-accordion group overflow-hidden rounded-lg border border-slate-200 bg-white">
-          <summary className="cms-accordion-summary flex cursor-pointer items-center justify-between px-4 py-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50">
-            <span>Our value section</span>
-            <svg
-              className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M19 9l-7 7-7-7"
-              />
-            </svg>
-          </summary>
-          <div className="cms-accordion-content border-t border-slate-100 p-3">
-            <OurValue
-              register={register}
-              errors={errors}
-              control={control}
-              savedImages={savedImages}
-            />
-          </div>
-        </details>
-      </form>
-    </div>
+    <EditorPage
+      title="About us"
+      description="Edit the text and images on the website's About us page. Changes go live when you save."
+      livePath="/aboutus"
+      status={status}
+      onRetry={retry}
+    >
+      <EditorForm methods={methods} onSubmit={onSubmit} saving={saving}>
+        <AboutUsSection {...sectionProps} />
+        <OurStory {...sectionProps} />
+        <OurValue {...sectionProps} />
+      </EditorForm>
+    </EditorPage>
   );
 };
 

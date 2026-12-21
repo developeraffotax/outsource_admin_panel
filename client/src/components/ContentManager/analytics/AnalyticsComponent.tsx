@@ -1,53 +1,68 @@
 import { useState, type ReactNode } from "react";
-import { Alert, Card, Flex, Segmented, Spin } from "antd";
-import {
-  EyeOutlined,
-  FormOutlined,
-  MessageOutlined,
-  TeamOutlined,
-} from "@ant-design/icons";
+import { EmptyState } from "../../ui/EmptyState";
+import { PageHeader } from "../../ui/PageHeader";
+import { SegmentedControl } from "../../ui/SegmentedControl";
+import AntdTheme from "../dashboard/AntdTheme";
 import ChangeLabel from "../dashboard/ChangeLabel";
 import DateRangeFilter from "../dashboard/DateRangeFilter";
+import LoadError from "../dashboard/LoadError";
 import { CALENDAR_PRESETS, RECENT_PRESETS } from "../dashboard/dateRangePresets";
 import StatCard from "../dashboard/StatCard";
 import { useDashboardData, type DateRange } from "../dashboard/useDashboardData";
-import { channelLabel, formatCount, pageLabel } from "./Analytics.helpers";
+import {
+  channelLabel,
+  formatCount,
+  pageLabel,
+  plural,
+} from "./Analytics.helpers";
 import type { AnalyticsOverview } from "./Analytics.types";
-import SourceBars from "./SourceBars";
+import SourceBars, { MAX_SOURCE_BARS } from "./SourceBars";
 import TrendCharts from "./TrendCharts";
 
-const DEFAULT_PRESET = "Last 30 Days";
+const DEFAULT_PRESET = "Last 30 days";
 const PRESET_GROUPS = [RECENT_PRESETS, ...CALENDAR_PRESETS];
 
 type TrendView = "chart" | "table";
 
-const plural = (n: number, one: string, many: string) =>
-  `${formatCount(n)} ${n === 1 ? one : many}`;
-
-const EmptyNote = ({ children }: { children: ReactNode }) => (
-  <p className="py-8 text-center text-sm text-gray-500">{children}</p>
+const NoVisits = () => (
+  <EmptyState
+    icon="analytics"
+    title="No visits in this period"
+    text="Try a longer period with the date filter above."
+  />
 );
 
-// ── Small table primitives shared by the three tables on this page ─────────
-const Th = ({ children, numeric }: { children: ReactNode; numeric?: boolean }) => (
-  <th
-    scope="col"
-    className={`border-b border-gray-200 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-gray-500 ${
-      numeric ? "text-right" : "text-left"
-    }`}
-  >
+type PanelProps = {
+  title: string;
+  /** One line under the title saying what the numbers are. */
+  note?: ReactNode;
+  /** Control shown on the right of the header. */
+  action?: ReactNode;
+  children: ReactNode;
+};
+
+const Panel = ({ title, note, action, children }: PanelProps) => (
+  <section className="cms-card" aria-label={title}>
+    <div className="cms-card-header">
+      <div>
+        <h2 className="cms-card-title m-0">{title}</h2>
+        {note && <p className="m-0 text-xs text-cms-text-subtle">{note}</p>}
+      </div>
+      {action}
+    </div>
     {children}
-  </th>
+  </section>
 );
 
-const Td = ({ children, numeric }: { children: ReactNode; numeric?: boolean }) => (
-  <td
-    className={`border-b border-gray-100 px-3 py-2 text-sm text-gray-800 ${
-      numeric ? "text-right tabular-nums" : "text-left"
-    }`}
-  >
-    {children}
-  </td>
+const PageSkeleton = () => (
+  <div className="space-y-5" aria-hidden="true">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {[0, 1, 2, 3].map((tile) => (
+        <div key={tile} className="cms-skeleton h-28 rounded-xl" />
+      ))}
+    </div>
+    <div className="cms-skeleton h-96 rounded-xl" />
+  </div>
 );
 
 export default function AnalyticsComponent() {
@@ -56,67 +71,73 @@ export default function AnalyticsComponent() {
   );
   const [trendView, setTrendView] = useState<TrendView>("chart");
 
-  const { data, loading, error } = useDashboardData<AnalyticsOverview>(
+  const { data, loading, error, retry } = useDashboardData<AnalyticsOverview>(
     "/api/analytics/overview",
     dateRange,
   );
 
   const periodHeading = data?.interval === "monthly" ? "Month" : "Day";
-  const sourcesWithVisitors = data?.sources.filter((s) => s.visitors > 0).length ?? 0;
+  const sourcesWithVisitors =
+    data?.sources.filter((s) => s.visitors > 0).length ?? 0;
 
   return (
-    <Flex vertical gap="middle" style={{ width: "100%" }}>
-      <div>
-        <h1 className="cms-page-title">Website analytics</h1>
-        <p className="cms-page-subtitle">
-          Visits and enquiries from the public website. Visitors are counted once per
-          day and no cookies are used.
-        </p>
-      </div>
-
-      {/* One filter row; every number below is scoped by it. */}
-      <DateRangeFilter
-        value={dateRange}
-        onChange={setDateRange}
-        groups={PRESET_GROUPS}
-        initialLabel={DEFAULT_PRESET}
+    <AntdTheme>
+      <PageHeader
+        title="Analytics"
+        description="Visits and enquiries from the public website. A visitor is counted once per day, and no cookies are used."
       />
 
-      {error && <Alert type="error" title={error} showIcon />}
+      {/* One filter row; every number below is scoped by it. */}
+      <div className="mb-5">
+        <DateRangeFilter
+          value={dateRange}
+          onChange={setDateRange}
+          groups={PRESET_GROUPS}
+          initialPreset={DEFAULT_PRESET}
+        />
+      </div>
 
-      {!data && !error && (
-        <div className="flex h-[320px] items-center justify-center">
-          <Spin />
+      {error && (
+        <div className="mb-5">
+          <LoadError message={error} onRetry={retry} />
         </div>
       )}
 
+      {!data && !error && <PageSkeleton />}
+
       {data && (
-        // While a new range loads, keep the previous numbers on screen, dimmed.
-        <div className={`flex flex-col gap-4 transition-opacity ${loading ? "opacity-60" : ""}`}>
+        // While a new period loads, the previous numbers stay on screen, dimmed.
+        <div
+          className={`space-y-5 transition-opacity ${loading ? "opacity-60" : ""}`}
+          aria-busy={loading}
+        >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
               title="Unique visitors"
               value={formatCount(data.stats.visitors)}
-              icon={<TeamOutlined />}
-              iconBg="bg-[#257de0]"
+              icon="users"
             >
-              <ChangeLabel percent={data.stats.visitorsPercentChange} dateRange={dateRange} />
+              <ChangeLabel
+                percent={data.stats.visitorsPercentChange}
+                dateRange={dateRange}
+              />
             </StatCard>
 
             <StatCard
               title="Page views"
               value={formatCount(data.stats.pageViews)}
-              icon={<EyeOutlined />}
-              iconBg="bg-[#f47230]"
+              icon="eye"
             >
-              <ChangeLabel percent={data.stats.pageViewsPercentChange} dateRange={dateRange} />
+              <ChangeLabel
+                percent={data.stats.pageViewsPercentChange}
+                dateRange={dateRange}
+              />
             </StatCard>
 
             <StatCard
               title="Quote requests"
               value={formatCount(data.stats.quoteRequests)}
-              icon={<FormOutlined />}
-              iconBg="bg-[#00b894]"
+              icon="form"
             >
               <ChangeLabel
                 percent={data.stats.quoteRequestsPercentChange}
@@ -127,26 +148,29 @@ export default function AnalyticsComponent() {
             <StatCard
               title="Other enquiries"
               value={formatCount(data.stats.otherEnquiries)}
-              icon={<MessageOutlined />}
-              iconBg="bg-slate-700"
+              icon="message"
             >
               <ChangeLabel
                 percent={data.stats.otherEnquiriesPercentChange}
                 dateRange={dateRange}
               />
-              <p className="mt-0.5 text-xs text-gray-500">
+              <p className="m-0 text-xs text-cms-text-subtle">
                 {plural(data.stats.contactMessages, "message", "messages")} ·{" "}
                 {plural(data.stats.callBookings, "call booking", "call bookings")}
               </p>
             </StatCard>
           </div>
 
-          <Card
-            variant="borderless"
+          <Panel
             title="Traffic over time"
-            extra={
-              <Segmented<TrendView>
-                size="small"
+            note={
+              data.interval === "monthly"
+                ? "Each month in the period"
+                : "Each day in the period"
+            }
+            action={
+              <SegmentedControl<TrendView>
+                label="Show traffic as"
                 value={trendView}
                 onChange={setTrendView}
                 options={[
@@ -155,123 +179,152 @@ export default function AnalyticsComponent() {
                 ]}
               />
             }
-            styles={{ body: { padding: 12 } }}
           >
             {trendView === "chart" ? (
-              <TrendCharts series={data.series} interval={data.interval} />
+              <div className="p-3">
+                <TrendCharts series={data.series} interval={data.interval} />
+              </div>
             ) : (
-              <div className="max-h-[480px] overflow-auto">
-                <table className="w-full border-collapse">
-                  <thead className="sticky top-0 bg-white">
+              <div className="max-h-120 overflow-auto">
+                <table className="cms-table">
+                  <thead className="sticky top-0">
                     <tr>
-                      <Th>{periodHeading}</Th>
-                      <Th numeric>Unique visitors</Th>
-                      <Th numeric>Page views</Th>
-                      <Th numeric>Quote requests</Th>
+                      <th scope="col">{periodHeading}</th>
+                      <th scope="col" className="cms-num">
+                        Unique visitors
+                      </th>
+                      <th scope="col" className="cms-num">
+                        Page views
+                      </th>
+                      <th scope="col" className="cms-num">
+                        Quote requests
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     {data.series.categories.map((label, i) => (
                       <tr key={label}>
-                        <Td>{label}</Td>
-                        <Td numeric>{formatCount(data.series.visitors[i] ?? 0)}</Td>
-                        <Td numeric>{formatCount(data.series.pageViews[i] ?? 0)}</Td>
-                        <Td numeric>{formatCount(data.series.quoteRequests[i] ?? 0)}</Td>
+                        <td>{label}</td>
+                        <td className="cms-num">
+                          {formatCount(data.series.visitors[i] ?? 0)}
+                        </td>
+                        <td className="cms-num">
+                          {formatCount(data.series.pageViews[i] ?? 0)}
+                        </td>
+                        <td className="cms-num">
+                          {formatCount(data.series.quoteRequests[i] ?? 0)}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             )}
-          </Card>
+          </Panel>
 
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-            <Card
-              variant="borderless"
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+            <Panel
               title="Where visitors come from"
-              styles={{ body: { padding: 12 } }}
+              note={
+                sourcesWithVisitors > MAX_SOURCE_BARS
+                  ? `Unique visitors by source · top ${MAX_SOURCE_BARS} of ${sourcesWithVisitors}`
+                  : "Unique visitors by source"
+              }
             >
-              {sourcesWithVisitors > 0 && (
-                <p className="mb-2 px-2 text-xs text-gray-500">
-                  Unique visitors by source
-                  {sourcesWithVisitors > 8 && ` · top 8 of ${sourcesWithVisitors}`}
-                </p>
-              )}
-              <SourceBars sources={data.sources} />
-            </Card>
-
-            <Card
-              variant="borderless"
-              title="Most viewed pages"
-              styles={{ body: { padding: 12 } }}
-            >
-              {data.pages.length === 0 ? (
-                <EmptyNote>No visits recorded in this period.</EmptyNote>
+              {sourcesWithVisitors === 0 ? (
+                <NoVisits />
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse">
+                <div className="p-3">
+                  <SourceBars sources={data.sources} />
+                </div>
+              )}
+            </Panel>
+
+            <Panel title="Most viewed pages">
+              {data.pages.length === 0 ? (
+                <NoVisits />
+              ) : (
+                <div className="cms-table-wrap">
+                  <table className="cms-table">
                     <thead>
                       <tr>
-                        <Th>Page</Th>
-                        <Th numeric>Page views</Th>
-                        <Th numeric>Unique visitors</Th>
+                        <th scope="col">Page</th>
+                        <th scope="col" className="cms-num">
+                          Page views
+                        </th>
+                        <th scope="col" className="cms-num">
+                          Unique visitors
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
                       {data.pages.map((p) => (
                         <tr key={p.path}>
-                          <Td>
+                          <td>
                             <span className="break-all">{pageLabel(p.path)}</span>
-                          </Td>
-                          <Td numeric>{formatCount(p.pageViews)}</Td>
-                          <Td numeric>{formatCount(p.visitors)}</Td>
+                          </td>
+                          <td className="cms-num">{formatCount(p.pageViews)}</td>
+                          <td className="cms-num">{formatCount(p.visitors)}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
               )}
-            </Card>
+            </Panel>
           </div>
 
-          <Card
-            variant="borderless"
+          <Panel
             title="All traffic sources"
-            styles={{ body: { padding: 12 } }}
+            note="Every source in the period, with the enquiries it led to"
           >
             {data.sources.length === 0 ? (
-              <EmptyNote>No visits recorded in this period.</EmptyNote>
+              <NoVisits />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] border-collapse">
+              <div className="cms-table-wrap">
+                <table className="cms-table min-w-160">
                   <thead>
                     <tr>
-                      <Th>Source</Th>
-                      <Th>Channel</Th>
-                      <Th numeric>Unique visitors</Th>
-                      <Th numeric>Page views</Th>
-                      <Th numeric>Quote requests</Th>
-                      <Th numeric>Other enquiries</Th>
+                      <th scope="col">Source</th>
+                      <th scope="col">Channel</th>
+                      <th scope="col" className="cms-num">
+                        Unique visitors
+                      </th>
+                      <th scope="col" className="cms-num">
+                        Page views
+                      </th>
+                      <th scope="col" className="cms-num">
+                        Quote requests
+                      </th>
+                      <th scope="col" className="cms-num">
+                        Other enquiries
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     {data.sources.map((s) => (
                       <tr key={`${s.source}|${s.medium}`}>
-                        <Td>{s.source}</Td>
-                        <Td>{channelLabel(s.medium)}</Td>
-                        <Td numeric>{formatCount(s.visitors)}</Td>
-                        <Td numeric>{formatCount(s.pageViews)}</Td>
-                        <Td numeric>{formatCount(s.quoteRequests)}</Td>
-                        <Td numeric>{formatCount(s.otherEnquiries)}</Td>
+                        <td>{s.source}</td>
+                        <td className="text-cms-text-muted">
+                          {channelLabel(s.medium)}
+                        </td>
+                        <td className="cms-num">{formatCount(s.visitors)}</td>
+                        <td className="cms-num">{formatCount(s.pageViews)}</td>
+                        <td className="cms-num">
+                          {formatCount(s.quoteRequests)}
+                        </td>
+                        <td className="cms-num">
+                          {formatCount(s.otherEnquiries)}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             )}
-          </Card>
+          </Panel>
         </div>
       )}
-    </Flex>
+    </AntdTheme>
   );
 }

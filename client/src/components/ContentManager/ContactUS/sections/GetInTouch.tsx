@@ -1,97 +1,103 @@
-import { useFieldArray } from "react-hook-form";
-import RhfTextInput from "../../shared/RhfTextInput";
+import { useFieldArray, useWatch } from "react-hook-form";
 import type { AboutUsSectionProps } from "./ConatctUsProps";
+import { EditorSection } from "../../shared/EditorSection";
+import { Repeater, RepeaterItem } from "../../shared/Repeater";
 import RhfImageUploadField from "../../shared/RhfImageUploadField";
+import RhfTextInput from "../../shared/RhfTextInput";
+import RhfTextarea from "../../shared/RhfTextarea";
 
 const GetInTouch = ({
   register,
   errors,
   control,
-  savedImages,
 }: AboutUsSectionProps) => {
   const { fields, append, remove } = useFieldArray({
     control,
     name: "getInTouch",
   });
 
+  const cards = useWatch({ control, name: "getInTouch" });
+
   return (
-    <section className="cms-subsection-card space-y-4 rounded-lg border border-slate-200 p-4">
-      <h2 className="text-base font-semibold text-slate-900">
-        Get In Touch ({fields.length})
-      </h2>
-
-      {fields.map((field, index) => (
-        <details key={field.id} className="rounded-md border border-slate-200">
-          <summary className="w-full flex justify-between items-center cursor-pointer bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800">
-            {`Card ${index + 1}`}
-
-           <button
-              type="button"
-              onClick={() => remove(index)}
-              className="text-xs text-red-500 hover:text-red-700"
-            >
-              Remove
-            </button>
-          </summary>
-
-          <div className="grid gap-4 border-t border-slate-200 p-4 md:grid-cols-2">
-            <RhfImageUploadField
-              id={`getInTouch-img-${index}`}
-              label="Image"
-              path={`getInTouch.${index}.img`}
-              register={register}
-              errors={errors}
-              previewValue={savedImages?.[`getInTouchImg_${index}`]}
-              previewAlt="Current card image"
+    <EditorSection
+      title="Contact methods"
+      description="The cards listing the ways to get in touch, such as phone, email and WhatsApp."
+    >
+      <Repeater
+        title="Contact methods"
+        description="Each card shows an icon, a title, a short description and a contact detail people can click."
+        count={fields.length}
+        addLabel="Add contact method"
+        onAdd={() =>
+          append({
+            img: undefined,
+            savedImg: "",
+            title: "",
+            description: "",
+            detail: "",
+            href: "",
+          })
+        }
+        emptyText="No contact methods yet."
+      >
+        {fields.map((field, index) => (
+          <RepeaterItem
+            key={field.id}
+            index={index}
+            title={cards?.[index]?.title}
+            fallbackTitle={`Contact method ${index + 1}`}
+            itemName="contact method"
+            onRemove={() => remove(index)}
+          >
+            {/* Keeps the saved icon URL with its card when cards are removed. */}
+            <input
+              type="hidden"
+              {...register(`getInTouch.${index}.savedImg`)}
             />
-
-            <RhfTextInput
-              label="Title"
-              path={`getInTouch.${index}.title`}
-              register={register}
-              errors={errors}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-              labelClassName="mb-1 block text-sm font-medium text-slate-700"
-            />
-
-            <RhfTextInput
-              label="Description"
-              path={`getInTouch.${index}.description`}
-              register={register}
-              errors={errors}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-              labelClassName="mb-1 block text-sm font-medium text-slate-700"
-            />
-
-            <RhfTextInput
-              label="Detail"
-              path={`getInTouch.${index}.detail`}
-              register={register}
-              errors={errors}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-              labelClassName="mb-1 block text-sm font-medium text-slate-700"
-            />
-          </div>
-        </details>
-      ))}
-
-      <div className="flex items-center justify-end">
-        <button
-          type="button"
-          onClick={() =>
-            append({
-              img: undefined,
-              title: "",
-              description: "",
-              detail: "",
-            })
-          }
-          className="text-sm font-medium text-slate-700 hover:text-slate-900"
-        >
-          + Add a card
-        </button>
-      </div>
-    </section>
+            <div className="cms-field-grid">
+              <RhfTextInput
+                label="Title"
+                path={`getInTouch.${index}.title`}
+                register={register}
+                errors={errors}
+              />
+              <RhfImageUploadField
+                id={`getInTouch-img-${index}`}
+                label="Icon"
+                path={`getInTouch.${index}.img`}
+                register={register}
+                errors={errors}
+                previewValue={cards?.[index]?.savedImg}
+                previewAlt="Contact method icon"
+              />
+              <RhfTextarea
+                label="Description"
+                path={`getInTouch.${index}.description`}
+                register={register}
+                errors={errors}
+                rows={2}
+                containerClassName="md:col-span-2"
+              />
+              <RhfTextInput
+                label="Contact detail"
+                hint="The phone number, email address or other detail shown on the card."
+                path={`getInTouch.${index}.detail`}
+                register={register}
+                errors={errors}
+              />
+              <RhfTextInput
+                label="Link"
+                hint="Where the contact detail goes when clicked, e.g. https://wa.me/447700900123, tel:+447700900123 or mailto:hello@example.com"
+                path={`getInTouch.${index}.href`}
+                register={register}
+                errors={errors}
+                inputMode="url"
+              />
+            </div>
+          </RepeaterItem>
+        ))}
+      </Repeater>
+    </EditorSection>
   );
 };
 

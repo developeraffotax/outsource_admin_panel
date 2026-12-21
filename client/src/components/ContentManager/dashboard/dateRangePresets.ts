@@ -3,7 +3,7 @@ import quarterOfYear from "dayjs/plugin/quarterOfYear";
 
 dayjs.extend(quarterOfYear);
 
-/** A named group of presets. Presets are functions so "This Month" is always relative to when it's clicked. */
+/** A named group of presets. Presets are functions so "This month" is always relative to when it's picked. */
 export interface PresetGroup {
   key: string;
   label: string;
@@ -27,22 +27,22 @@ const lastDays = (days: number) => (): [Dayjs, Dayjs] => [
 
 export const RECENT_PRESETS: PresetGroup = {
   key: "grp-recent",
-  label: "🕒 Recent",
+  label: "Recent",
   items: {
     Today: lastDays(1),
-    "Last 7 Days": lastDays(7),
-    "Last 30 Days": lastDays(30),
-    "Last 90 Days": lastDays(90),
+    "Last 7 days": lastDays(7),
+    "Last 30 days": lastDays(30),
+    "Last 90 days": lastDays(90),
   },
 };
 
 export const CALENDAR_PRESETS: PresetGroup[] = [
   {
     key: "grp-monthly",
-    label: "📆 Monthly Filters",
+    label: "Months",
     items: {
-      "This Month": () => [dayjs().startOf("month"), dayjs().endOf("month")],
-      "Last Month": () => {
+      "This month": () => [dayjs().startOf("month"), dayjs().endOf("month")],
+      "Last month": () => {
         const m = dayjs().subtract(1, "month");
         return [m.startOf("month"), m.endOf("month")];
       },
@@ -50,10 +50,10 @@ export const CALENDAR_PRESETS: PresetGroup[] = [
   },
   {
     key: "grp-quarterly",
-    label: "📉 Quarterly Filters",
+    label: "Quarters",
     items: {
-      "This Quarter": () => [dayjs().startOf("quarter"), dayjs().endOf("quarter")],
-      "Last Quarter": () => {
+      "This quarter": () => [dayjs().startOf("quarter"), dayjs().endOf("quarter")],
+      "Last quarter": () => {
         const q = dayjs().subtract(1, "quarter");
         return [q.startOf("quarter"), q.endOf("quarter")];
       },
@@ -61,15 +61,15 @@ export const CALENDAR_PRESETS: PresetGroup[] = [
   },
   {
     key: "grp-yearly",
-    label: "📅 Yearly Filters",
+    label: "Years",
     items: {
-      "This Year": () => [dayjs().startOf("year"), dayjs().endOf("year")],
-      "Last Year": () => {
+      "This year": () => [dayjs().startOf("year"), dayjs().endOf("year")],
+      "Last year": () => {
         const y = dayjs().subtract(1, "year");
         return [y.startOf("year"), y.endOf("year")];
       },
-      "This Financial Year": () => financialYear(financialYearStart(dayjs())),
-      "Last Financial Year": () =>
+      "This financial year": () => financialYear(financialYearStart(dayjs())),
+      "Last financial year": () =>
         financialYear(financialYearStart(dayjs()).subtract(1, "year")),
     },
   },

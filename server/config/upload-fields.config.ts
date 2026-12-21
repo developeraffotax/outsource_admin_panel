@@ -43,48 +43,32 @@ export const homeImageFields: Field[] = [
   { name: "joinUsBgImage", maxCount: 1 },
 ];
 
+// How many cards one list on the About and Contact pages may have. Each card's
+// image is uploaded under an indexed field name (imgValue_0, imgValue_1, …),
+// and multer rejects any name that is not listed here.
+const MAX_LIST_CARDS = 30;
+
+const indexedFields = (prefix: string): Field[] =>
+  Array.from({ length: MAX_LIST_CARDS }, (_, i) => ({
+    name: `${prefix}_${i}`,
+    maxCount: 1,
+  }));
+
 export const aboutUsImageFields: Field[] = [
   // Hero
   { name: "imgHero", maxCount: 1 },
   // Our Story
   { name: "imgOurStory", maxCount: 1 },
-  // Mission Statement Cards (up to 10)
-  { name: "imgStatment_0", maxCount: 1 },
-  { name: "imgStatment_1", maxCount: 1 },
-  { name: "imgStatment_2", maxCount: 1 },
-  { name: "imgStatment_3", maxCount: 1 },
-  { name: "imgStatment_4", maxCount: 1 },
-  { name: "imgStatment_5", maxCount: 1 },
-  { name: "imgStatment_6", maxCount: 1 },
-  { name: "imgStatment_7", maxCount: 1 },
-  { name: "imgStatment_8", maxCount: 1 },
-  { name: "imgStatment_9", maxCount: 1 },
-  // Our Value Cards (up to 10)
-  { name: "imgValue_0", maxCount: 1 },
-  { name: "imgValue_1", maxCount: 1 },
-  { name: "imgValue_2", maxCount: 1 },
-  { name: "imgValue_3", maxCount: 1 },
-  { name: "imgValue_4", maxCount: 1 },
-  { name: "imgValue_5", maxCount: 1 },
-  { name: "imgValue_6", maxCount: 1 },
-  { name: "imgValue_7", maxCount: 1 },
-  { name: "imgValue_8", maxCount: 1 },
-  { name: "imgValue_9", maxCount: 1 },
+  // Mission Statement Cards
+  ...indexedFields("imgStatment"),
+  // Our Value Cards
+  ...indexedFields("imgValue"),
 ];
 
 export const contactUsImageFields: Field[] = [
   { name: "img", maxCount: 1 },
-  // Get In Touch card images (up to 10)
-  { name: "getInTouchImg_0", maxCount: 1 },
-  { name: "getInTouchImg_1", maxCount: 1 },
-  { name: "getInTouchImg_2", maxCount: 1 },
-  { name: "getInTouchImg_3", maxCount: 1 },
-  { name: "getInTouchImg_4", maxCount: 1 },
-  { name: "getInTouchImg_5", maxCount: 1 },
-  { name: "getInTouchImg_6", maxCount: 1 },
-  { name: "getInTouchImg_7", maxCount: 1 },
-  { name: "getInTouchImg_8", maxCount: 1 },
-  { name: "getInTouchImg_9", maxCount: 1 },
+  // Get In Touch card images
+  ...indexedFields("getInTouchImg"),
 ];
 
 export const faqImageFields: Field[] = [

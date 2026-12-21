@@ -1,14 +1,9 @@
-import type { ReactNode } from "react";
-import {
-  BarChartOutlined,
-  PoundOutlined,
-  ShoppingCartOutlined,
-  TeamOutlined,
-} from "@ant-design/icons";
+import { formatGBP } from "../../../utils/format";
+import type { IconName } from "../../ui/Icon";
 import ChangeLabel from "./ChangeLabel";
+import LoadError from "./LoadError";
 import StatCard from "./StatCard";
 import { useDashboardData, type DateRange } from "./useDashboardData";
-import { formatGBP } from "../../../utils/format";
 
 interface Stats {
   totalOrders: number;
@@ -21,62 +16,72 @@ interface Stats {
   customersPercentChange: number;
 }
 
-interface Card {
+interface Tile {
   title: string;
-  value: string;
-  change: number;
-  icon: ReactNode;
-  iconBg: string;
+  icon: IconName;
+  value: (stats: Stats) => string;
+  change: (stats: Stats) => number;
 }
 
+const wholeNumber = (value: number) => value.toLocaleString("en-GB");
+
+const TILES: Tile[] = [
+  {
+    title: "Total sales",
+    icon: "pound",
+    value: (s) => formatGBP(s.totalSales),
+    change: (s) => s.salesPercentChange,
+  },
+  {
+    title: "Orders",
+    icon: "orders",
+    value: (s) => wholeNumber(s.totalOrders),
+    change: (s) => s.ordersPercentChange,
+  },
+  {
+    title: "Average order value",
+    icon: "analytics",
+    value: (s) => formatGBP(s.avgOrderValue),
+    change: (s) => s.avgOrderValuePercentChange,
+  },
+  {
+    title: "Customers",
+    icon: "users",
+    value: (s) => wholeNumber(s.totalCustomers),
+    change: (s) => s.customersPercentChange,
+  },
+];
+
 export default function PerformanceStats({ dateRange }: { dateRange: DateRange }) {
-  const { data, loading, error } = useDashboardData<Stats>(
+  const { data, loading, error, retry } = useDashboardData<Stats>(
     "/api/dashboard/orders/stats",
     dateRange,
   );
 
-  const cards: Card[] = [
-    {
-      title: "Total Sales",
-      value: data ? formatGBP(data.totalSales) : "—",
-      change: data?.salesPercentChange ?? 0,
-      icon: <PoundOutlined />,
-      iconBg: "bg-orange-500",
-    },
-    {
-      title: "Total Orders",
-      value: data ? String(data.totalOrders) : "—",
-      change: data?.ordersPercentChange ?? 0,
-      icon: <ShoppingCartOutlined />,
-      iconBg: "bg-slate-700",
-    },
-    {
-      title: "Avg. Order Value",
-      value: data ? formatGBP(data.avgOrderValue) : "—",
-      change: data?.avgOrderValuePercentChange ?? 0,
-      icon: <BarChartOutlined />,
-      iconBg: "bg-teal-600",
-    },
-    {
-      title: "Customers",
-      value: data ? String(data.totalCustomers) : "—",
-      change: data?.customersPercentChange ?? 0,
-      icon: <TeamOutlined />,
-      iconBg: "bg-sky-600",
-    },
-  ];
+  if (error && !data) {
+    return <LoadError message={error} onRetry={retry} />;
+  }
 
   return (
-    <div>
-      {error && <p className="mb-2 text-sm text-red-600">{error}</p>}
+    <div className="space-y-3">
+      {error && <LoadError message={error} onRetry={retry} />}
+      {/* While a new period loads, the previous numbers stay on screen, dimmed. */}
       <div
-        className={`grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 transition-opacity ${
-          loading ? "opacity-60" : ""
+        className={`grid grid-cols-1 gap-4 transition-opacity sm:grid-cols-2 xl:grid-cols-4 ${
+          data && loading ? "opacity-60" : ""
         }`}
+        aria-busy={loading}
       >
-        {cards.map((c) => (
-          <StatCard key={c.title} title={c.title} value={c.value} icon={c.icon} iconBg={c.iconBg}>
-            {data && <ChangeLabel percent={c.change} dateRange={dateRange} />}
+        {TILES.map((tile) => (
+          <StatCard
+            key={tile.title}
+            title={tile.title}
+            icon={tile.icon}
+            value={data ? tile.value(data) : undefined}
+          >
+            {data && (
+              <ChangeLabel percent={tile.change(data)} dateRange={dateRange} />
+            )}
           </StatCard>
         ))}
       </div>

@@ -1,6 +1,10 @@
 import type { IAboutUs } from "../../models/AboutUs.model.js";
 import { parseJsonField, pickImageUrl } from "./shared.js";
 
+// Card images: a newly uploaded file wins, otherwise the card keeps the URL the
+// form sent with it. They are deliberately not matched to the saved document by
+// position, so removing a card cannot move images onto its neighbours.
+
 export function buildAboutUsContentData(
   reqBody: any,
   fileUrl: (fieldName: string) => string | undefined,
@@ -15,7 +19,6 @@ export function buildAboutUsContentData(
   const missionStatmentCards = missionCardsRaw.map((card, i) => {
     const imgStatment = pickImageUrl(
       fileUrl(`imgStatment_${i}`),
-      oldDoc?.OurStory?.missionStatmentCards?.[i]?.imgStatment,
       card.imgStatment,
     );
 
@@ -34,7 +37,6 @@ export function buildAboutUsContentData(
   const OurValue = ourValueRaw.map((card, i) => {
     const imgValue = pickImageUrl(
       fileUrl(`imgValue_${i}`),
-      oldDoc?.OurValue?.[i]?.imgValue,
       card.imgValue,
     );
 

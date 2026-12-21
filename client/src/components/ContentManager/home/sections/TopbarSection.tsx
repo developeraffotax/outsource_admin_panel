@@ -1,82 +1,41 @@
 import type { HomeSectionProps } from "./section-props.types";
+import { EditorSection } from "../../shared/EditorSection";
+import RhfTextInput from "../../shared/RhfTextInput";
 
 const TopbarSection = ({ register, errors }: HomeSectionProps) => {
   return (
-    <section className="cms-section-card overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div className="cms-section-header flex items-center gap-3 border-b border-slate-100 bg-slate-50/80 px-5 py-3.5">
-        <span className="cms-section-accent h-4 w-1 rounded-full bg-indigo-500"></span>
-        <h2 className="cms-section-title text-sm font-semibold uppercase tracking-wide text-slate-700">Topbar</h2>
-      </div>
-      <div className="cms-section-body space-y-4 p-5">
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <div>
-          <label
-            htmlFor="topbar-email"
-            className="mb-1 block text-sm font-medium text-slate-700"
-          >
-            Email
-          </label>
-          <input
-            id="topbar-email"
-            type="text"
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-            {...register("topbar.email")}
-          />
-          {errors.topbar?.email && (
-            <p className="mt-1 text-sm text-red-600">
-              {errors.topbar.email.message as string}
-            </p>
-          )}
-        </div>
-
-        <div>
-          <label
-            htmlFor="topbar-number"
-            className="mb-1 block text-sm font-medium text-slate-700"
-          >
-            Phone number
-          </label>
-          <input
-            id="topbar-number"
-            type="text"
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-            placeholder="+44 1234 567890"
-            {...register("topbar.number")}
-          />
-          {errors.topbar?.number && (
-            <p className="mt-1 text-sm text-red-600">
-              {errors.topbar.number.message as string}
-            </p>
-          )}
-        </div>
-      </div>
-
-      <div>
-        <label
-          htmlFor="topbar-eNumber"
-          className="mb-1 block text-sm font-medium text-slate-700"
-        >
-          Emergency number
-        </label>
-        <input
-          id="topbar-eNumber"
-          type="text"
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-          placeholder="+44 1234 567890"
-          {...register("topbar.eNumber")}
+    <EditorSection
+      title="Top bar contact details"
+      description="The email address and phone numbers in the bar above the menu."
+    >
+      <div className="cms-field-grid">
+        <RhfTextInput
+          label="Email address"
+          path="topbar.email"
+          register={register}
+          errors={errors}
+          placeholder="info@example.co.uk"
+          inputMode="email"
         />
-        {errors.topbar?.eNumber && (
-          <p className="mt-1 text-sm text-red-600">
-            {errors.topbar.eNumber.message as string}
-          </p>
-        )}
+        <RhfTextInput
+          label="Phone number"
+          path="topbar.number"
+          register={register}
+          errors={errors}
+          placeholder="+44 1234 567890"
+          inputMode="tel"
+        />
+        <RhfTextInput
+          label="Emergency number"
+          path="topbar.eNumber"
+          register={register}
+          errors={errors}
+          placeholder="+44 1234 567890"
+          inputMode="tel"
+        />
       </div>
-    </div>
-    </section>
+    </EditorSection>
   );
 };
 
 export default TopbarSection;
-
-

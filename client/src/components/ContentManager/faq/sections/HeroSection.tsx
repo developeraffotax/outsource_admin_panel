@@ -1,40 +1,39 @@
-import RhfTextInput from "../../shared/RhfTextInput";
 import type { FaqSectionProps } from "./FaqProps";
+import { EditorSection } from "../../shared/EditorSection";
+import RhfTextInput from "../../shared/RhfTextInput";
+import RhfTextarea from "../../shared/RhfTextarea";
 
 const HeroSection = ({ register, errors }: FaqSectionProps) => {
   return (
-    <section className="cms-subsection-card space-y-4 rounded-lg border border-slate-200 p-4">
-      <h2 className="text-base font-semibold text-slate-900">Hero Section</h2>
-
-      <div className="grid gap-4 md:grid-cols-2">
+    <EditorSection
+      title="Hero"
+      description="The banner at the top of the FAQs page: heading, intro text and the link to the contact page."
+      defaultOpen
+    >
+      <div className="cms-field-grid">
         <RhfTextInput
           label="Heading"
           path="heading"
           register={register}
           errors={errors}
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-          labelClassName="mb-1 block text-sm font-medium text-slate-700"
+          containerClassName="md:col-span-2"
         />
-
-        <RhfTextInput
-          label="Link"
-          path="link"
-          register={register}
-          errors={errors}
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-          labelClassName="mb-1 block text-sm font-medium text-slate-700"
-        />
-
-        <RhfTextInput
+        <RhfTextarea
           label="Description"
           path="description"
           register={register}
           errors={errors}
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm md:col-span-2"
-          labelClassName="mb-1 block text-sm font-medium text-slate-700"
+          containerClassName="md:col-span-2"
+        />
+        <RhfTextInput
+          label="Link text"
+          hint="Shown right after the description as a link to the Contact us page, e.g. Chat to our friendly team"
+          path="link"
+          register={register}
+          errors={errors}
         />
       </div>
-    </section>
+    </EditorSection>
   );
 };
 

@@ -1,9 +1,4 @@
 // ── Data types ───────────────────────────────────────────────────────────
-export type OrdersFeedbackState = {
-  type: "success" | "error";
-  message: string;
-};
-
 export type OrderListItem = {
   id: string;
   customerName: string;

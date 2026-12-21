@@ -1,7 +1,10 @@
-import { useFieldArray } from "react-hook-form";
-import RhfTextInput from "../../shared/RhfTextInput";
+import { useFieldArray, useWatch } from "react-hook-form";
 import type { AboutUsSectionProps } from "./AboutUsProp";
+import { EditorSection } from "../../shared/EditorSection";
+import { Repeater, RepeaterItem } from "../../shared/Repeater";
 import RhfImageUploadField from "../../shared/RhfImageUploadField";
+import RhfTextInput from "../../shared/RhfTextInput";
+import RhfTextarea from "../../shared/RhfTextarea";
 
 const OurStory = ({
   register,
@@ -9,115 +12,109 @@ const OurStory = ({
   control,
   savedImages,
 }: AboutUsSectionProps) => {
-  const { fields, append } = useFieldArray({
+  const { fields, append, remove } = useFieldArray({
     control,
     name: "OurStory.missionStatmentCards",
   });
 
+  const cards = useWatch({ control, name: "OurStory.missionStatmentCards" });
+
   return (
-    <section className="cms-subsection-card space-y-4 rounded-lg border border-slate-200 p-4">
-      <h2 className="text-base font-semibold text-slate-900">Our Story</h2>
-      <div className="grid gap-4 md:grid-cols-2">
-        <div>
-          <RhfImageUploadField
-            id="imgOurStory"
-            label="imgOurStory"
-            path="OurStory.imgOurStory"
-            register={register}
-            errors={errors}
-            previewValue={savedImages?.imgOurStory}
-            previewAlt="Current Our Story"
-          />
-        </div>
+    <EditorSection
+      title="Our story"
+      description="The story block with its image and text, and the mission cards below it."
+    >
+      <div className="cms-field-grid">
         <RhfTextInput
-          label="headingOurStory"
+          label="Heading"
           path="OurStory.headingOurStory"
           register={register}
           errors={errors}
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-          labelClassName="mb-1 block text-sm font-medium text-slate-700"
         />
-        <RhfTextInput
-          label="descriptionOurStory"
+        <RhfImageUploadField
+          id="imgOurStory"
+          label="Image"
+          hint="Shown beside the story text."
+          path="OurStory.imgOurStory"
+          register={register}
+          errors={errors}
+          previewValue={savedImages?.imgOurStory}
+          previewAlt="Our story"
+        />
+        <RhfTextarea
+          label="First paragraph"
           path="OurStory.descriptionOurStory"
           register={register}
           errors={errors}
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-          labelClassName="mb-1 block text-sm font-medium text-slate-700"
+          rows={4}
         />
-        <RhfTextInput
-          label="descriptiontwoOurStory"
+        <RhfTextarea
+          label="Second paragraph"
           path="OurStory.descriptiontwoOurStory"
           register={register}
           errors={errors}
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-          labelClassName="mb-1 block text-sm font-medium text-slate-700"
+          rows={4}
         />
       </div>
 
-      <section className="cms-subsection-card space-y-4 rounded-lg border border-slate-200 p-4">
-        <h2 className="text-base font-semibold text-slate-900">
-          missionStatmentCards ({fields.length})
-        </h2>
-
+      <Repeater
+        title="Mission cards"
+        description="The cards in the blue mission and vision band."
+        count={fields.length}
+        addLabel="Add card"
+        onAdd={() =>
+          append({
+            imgStatment: undefined,
+            savedImg: "",
+            headingStatment: "",
+            descriptionStatement: "",
+          })
+        }
+        emptyText="No mission cards yet."
+      >
         {fields.map((field, index) => (
-          <details
+          <RepeaterItem
             key={field.id}
-            className="rounded-md border border-slate-200"
+            index={index}
+            title={cards?.[index]?.headingStatment}
+            fallbackTitle={`Card ${index + 1}`}
+            itemName="card"
+            onRemove={() => remove(index)}
           >
-            <summary className="cursor-pointer bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800">
-              {`Card ${index + 1}`}
-            </summary>
-
-            <div className="grid gap-4 border-t border-slate-200 p-4 md:grid-cols-2">
-              <RhfImageUploadField
-                id={`imgStatment-${index}`}
-                label="Image"
-                path={`OurStory.missionStatmentCards.${index}.imgStatment`}
-                register={register}
-                errors={errors}
-                previewValue={savedImages?.[`imgStatment_${index}`]}
-                previewAlt="Current card image"
-              />
-
+            {/* Keeps the saved image URL with its card when cards are removed. */}
+            <input
+              type="hidden"
+              {...register(`OurStory.missionStatmentCards.${index}.savedImg`)}
+            />
+            <div className="cms-field-grid">
               <RhfTextInput
                 label="Heading"
                 path={`OurStory.missionStatmentCards.${index}.headingStatment`}
                 register={register}
                 errors={errors}
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                labelClassName="mb-1 block text-sm font-medium text-slate-700"
               />
-
-              <RhfTextInput
+              <RhfImageUploadField
+                id={`imgStatment-${index}`}
+                label="Icon or image"
+                path={`OurStory.missionStatmentCards.${index}.imgStatment`}
+                register={register}
+                errors={errors}
+                previewValue={cards?.[index]?.savedImg}
+                previewAlt="Mission card image"
+              />
+              <RhfTextarea
                 label="Description"
                 path={`OurStory.missionStatmentCards.${index}.descriptionStatement`}
                 register={register}
                 errors={errors}
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm md:col-span-2"
-                labelClassName="mb-1 block text-sm font-medium text-slate-700"
+                rows={4}
+                containerClassName="md:col-span-2"
               />
             </div>
-          </details>
+          </RepeaterItem>
         ))}
-
-        <div className="flex items-center justify-end">
-          <button
-            type="button"
-            onClick={() =>
-              append({
-                imgStatment: undefined,
-                headingStatment: "",
-                descriptionStatement: "",
-              })
-            }
-            className="text-sm font-medium text-slate-700 hover:text-slate-900"
-          >
-            + Add a card
-          </button>
-        </div>
-      </section>
-    </section>
+      </Repeater>
+    </EditorSection>
   );
 };
 

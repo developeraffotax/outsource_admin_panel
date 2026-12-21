@@ -89,22 +89,24 @@ export function parseServiceRows(value: unknown): ServiceRaw[] {
   return parseJsonField<ServiceRaw>(value);
 }
 
+/**
+ * `index` is the service's position in the submitted list: it is only used for
+ * the names of the uploaded files (`img_2`, `whatYouGetCardImg_2_0`).
+ * `oldSvc` is the saved service with the same slug, if there is one.
+ *
+ * A card keeps the image URL the form sent with it. It is deliberately not
+ * looked up in `oldSvc` by position: when a card is removed, the cards after
+ * it move up one place and would each take over the wrong image.
+ */
 export function buildServiceContentData(
   svc: ServiceRaw,
   index: number,
-  oldDocs: IService[],
-  oldBySlug: Map<string, IService>,
+  oldSvc: IService | undefined,
   fileUrl: (fieldName: string) => string | undefined,
 ): IService {
-  const oldSvc =
-    (typeof svc.slug === "string" && svc.slug.length > 0
-      ? oldBySlug.get(svc.slug)
-      : undefined) ?? oldDocs[index];
-
   const whatYouGetCard = (svc.WhatYouGet?.card ?? []).map((card, cardIndex) => {
     const img = pickImageUrl(
       fileUrl(`whatYouGetCardImg_${index}_${cardIndex}`),
-      oldSvc?.WhatYouGet?.card?.[cardIndex]?.img,
       card.img,
     );
 
@@ -118,7 +120,6 @@ export function buildServiceContentData(
     (step, stepIndex) => {
       const imgSrc = pickImageUrl(
         fileUrl(`serviceProcessStepImg_${index}_${stepIndex}`),
-        oldSvc?.ServiceProcess?.stepCard?.[stepIndex]?.imgSrc,
         step.imgSrc,
       );
 
@@ -133,7 +134,6 @@ export function buildServiceContentData(
     (card, cardIndex) => {
       const img = pickImageUrl(
         fileUrl(`whyChooseUsCardImg_${index}_${cardIndex}`),
-        oldSvc?.WhyChooseUs?.card?.[cardIndex]?.img,
         card.img,
       );
 
@@ -147,7 +147,6 @@ export function buildServiceContentData(
   const staticsCard = (svc.statics?.card ?? []).map((card, cardIndex) => {
     const img = pickImageUrl(
       fileUrl(`staticsCardImg_${index}_${cardIndex}`),
-      oldSvc?.statics?.card?.[cardIndex]?.img,
       card.img,
     );
 
@@ -157,31 +156,33 @@ export function buildServiceContentData(
     };
   });
 
-  const img = pickImageUrl(fileUrl(`img_${index}`), oldSvc?.img, svc.img);
+  // One image per section: a new upload, else the URL the form sent, else the
+  // saved one.
+  const img = pickImageUrl(fileUrl(`img_${index}`), svc.img, oldSvc?.img);
   const bgimg = pickImageUrl(
     fileUrl(`bgimg_${index}`),
-    oldSvc?.bgimg,
     svc.bgimg,
+    oldSvc?.bgimg,
   );
   const whyChooseUsImg = pickImageUrl(
     fileUrl(`whyChooseUsImg_${index}`),
-    oldSvc?.WhyChooseUs?.img,
     svc.WhyChooseUs?.img,
+    oldSvc?.WhyChooseUs?.img,
   );
   const staticsImg = pickImageUrl(
     fileUrl(`staticsImg_${index}`),
-    oldSvc?.statics?.img,
     svc.statics?.img,
+    oldSvc?.statics?.img,
   );
   const whatDataImg = pickImageUrl(
     fileUrl(`whatDataImg_${index}`),
-    oldSvc?.WhatData?.img,
     svc.WhatData?.img,
+    oldSvc?.WhatData?.img,
   );
   const whoDataImg = pickImageUrl(
     fileUrl(`whoDataImg_${index}`),
-    oldSvc?.WhoData?.img,
     svc.WhoData?.img,
+    oldSvc?.WhoData?.img,
   );
 
   const pricingPlans = (svc.Pricing?.plans ?? oldSvc?.Pricing?.plans ?? []).map(

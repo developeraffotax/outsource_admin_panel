@@ -1,43 +1,31 @@
+import type { ReactNode } from "react";
+import { Icon } from "../../ui/Icon";
 import type { OrderDetails } from "./Orders.types";
 import {
   formatAmount,
   formatBillingAddress,
   formatDate,
-  formatStatusLabel,
   getRawNumber,
   getRawString,
-  getStatusBadgeClass,
   getStripePaymentUrl,
   getStripeReceiptUrl,
 } from "./Orders.utils";
 
-// ── Reusable detail field card ────────────────────────────────────────────
+// ── One labelled value ────────────────────────────────────────────────────
 
-type DetailFieldProps = {
+type DetailProps = {
   label: string;
-  children: React.ReactNode;
-  wide?: boolean;
+  children: ReactNode;
+  className?: string;
 };
 
-const DetailField = ({ label, children, wide }: DetailFieldProps) => (
-  <div
-    className={`rounded-lg border border-slate-100 bg-slate-50 p-3 ${wide ? "sm:col-span-2" : ""}`}
-  >
-    <p className="text-[0.68rem] font-semibold uppercase tracking-[0.1em] text-slate-400">
-      {label}
-    </p>
-    <div className="mt-1">{children}</div>
+const Detail = ({ label, children, className = "" }: DetailProps) => (
+  <div className={className}>
+    <dt className="text-xs text-cms-text-subtle">{label}</dt>
+    <dd className="m-0 mt-0.5 text-sm font-medium wrap-break-word text-cms-text">
+      {children}
+    </dd>
   </div>
-);
-
-const FieldText = ({ value }: { value: string }) => (
-  <p className="text-sm font-semibold text-slate-800">{value}</p>
-);
-
-const FieldMono = ({ value }: { value: string }) => (
-  <p className="break-all font-mono text-xs font-semibold text-slate-700">
-    {value}
-  </p>
 );
 
 // ── Main component ────────────────────────────────────────────────────────
@@ -46,33 +34,42 @@ type OrderDetailPanelProps = {
   details: OrderDetails | null;
   isLoading: boolean;
   onCopyId: (id: string) => void;
+  onRetry: () => void;
 };
 
 export const OrderDetailPanel = ({
   details,
   isLoading,
   onCopyId,
+  onRetry,
 }: OrderDetailPanelProps) => {
   if (isLoading) {
     return (
-      <div className="flex items-center gap-2 py-2 text-sm text-slate-500">
-        <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-indigo-300 border-t-indigo-600" />
-        Loading details…
+      <div className="flex items-center gap-2 py-1 text-sm text-cms-text-muted">
+        <span className="cms-spinner text-cms-primary" aria-hidden="true" />
+        Loading the order…
       </div>
     );
   }
 
   if (!details) {
     return (
-      <p className="py-2 text-sm text-slate-400">
-        Could not load order details.
-      </p>
+      <div className="flex flex-wrap items-center gap-3 py-1 text-sm text-cms-text-muted">
+        Couldn't load this order.
+        <button
+          type="button"
+          className="cms-btn-secondary cms-btn-sm"
+          onClick={onRetry}
+        >
+          <Icon name="refresh" size={14} />
+          Try again
+        </button>
+      </div>
     );
   }
 
   const { raw } = details;
 
-  // ── Extract extra fields from raw ───────────────────────────────────
   const phone = getRawString(raw, "customerPhone");
   // Both links are on stripe.com: the customer's receipt when the webhook
   // saved one, otherwise the payment's page in the Stripe Dashboard.
@@ -81,43 +78,46 @@ export const OrderDetailPanel = ({
   const paymentIntentId = getRawString(raw, "stripePaymentIntentId");
   const processingFee = getRawNumber(raw, "processingFee");
   const billingAddress = formatBillingAddress(raw);
+  const hasEmail = details.customerEmail.includes("@");
 
   return (
-    <div className="rounded-xl border border-indigo-100 bg-white p-4 shadow-sm">
-      {/* ── Customer header ─────────────────────────────────────────── */}
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-base font-bold text-slate-800">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="m-0 text-base font-semibold text-cms-text">
             {details.customerName}
           </p>
-          <a
-            href={`mailto:${details.customerEmail}`}
-            className="text-sm text-indigo-600 hover:underline"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {details.customerEmail}
-          </a>
-          {phone && (
-            <p className="mt-0.5 text-xs text-slate-500">{phone}</p>
-          )}
+          <p className="m-0 mt-0.5 flex flex-wrap gap-x-3 text-sm">
+            {hasEmail ? (
+              <a href={`mailto:${details.customerEmail}`} className="cms-link">
+                {details.customerEmail}
+              </a>
+            ) : (
+              <span className="text-cms-text-muted">
+                {details.customerEmail}
+              </span>
+            )}
+            {phone && (
+              <a
+                href={`tel:${phone.replace(/[^+\d]/g, "")}`}
+                className="cms-link"
+              >
+                {phone}
+              </a>
+            )}
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${getStatusBadgeClass(details.paymentStatus)}`}
-          >
-            {formatStatusLabel(details.paymentStatus)}
-          </span>
-
           {receiptUrl ? (
             <a
               href={receiptUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="cms-btn-secondary text-xs"
-              onClick={(e) => e.stopPropagation()}
+              className="cms-btn-secondary cms-btn-sm"
             >
-              View Receipt ↗
+              View receipt
+              <Icon name="external" size={14} />
             </a>
           ) : (
             stripePaymentUrl && (
@@ -125,102 +125,64 @@ export const OrderDetailPanel = ({
                 href={stripePaymentUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="cms-btn-secondary text-xs"
+                className="cms-btn-secondary cms-btn-sm"
                 title="Opens this payment in the Stripe Dashboard, where its receipt can be viewed or re-sent"
-                onClick={(e) => e.stopPropagation()}
               >
-                View in Stripe ↗
+                View in Stripe
+                <Icon name="external" size={14} />
               </a>
             )
           )}
 
           <button
             type="button"
-            className="cms-btn-secondary text-xs"
-            onClick={(e) => {
-              e.stopPropagation();
-              onCopyId(details.id);
-            }}
+            className="cms-btn-secondary cms-btn-sm"
+            onClick={() => onCopyId(details.id)}
           >
-            Copy ID
+            <Icon name="copy" size={14} />
+            Copy order ID
           </button>
         </div>
       </div>
 
-      {/* ── Payment breakdown ────────────────────────────────────────── */}
-      <div className="mb-3">
-        <p className="mb-2 text-[0.7rem] font-semibold uppercase tracking-[0.1em] text-slate-400">
-          Payment Breakdown
-        </p>
-        <div className="grid gap-2 sm:grid-cols-3">
-          <DetailField label="Service Amount">
-            <FieldText
-              value={formatAmount(details.serviceAmount, details.currency)}
-            />
-          </DetailField>
+      <dl className="m-0 grid gap-x-6 gap-y-4 rounded-lg border border-cms-border bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Detail label="Service" className="sm:col-span-2 lg:col-span-4">
+          {details.serviceName}
+        </Detail>
 
-          <DetailField label="Processing Fee">
-            <FieldText
-              value={
-                processingFee !== null
-                  ? formatAmount(processingFee, details.currency)
-                  : "N/A"
-              }
-            />
-          </DetailField>
+        <Detail label="Service price">
+          {formatAmount(details.serviceAmount, details.currency)}
+        </Detail>
+        <Detail label="Card processing fee">
+          {processingFee !== null
+            ? formatAmount(processingFee, details.currency)
+            : "Not recorded"}
+        </Detail>
+        <Detail label="Total charged">
+          {formatAmount(details.amountTotal, details.currency)}
+        </Detail>
+        <Detail label="Currency">{details.currency ?? "Not recorded"}</Detail>
 
-          <DetailField label="Total Charged">
-            <FieldText
-              value={formatAmount(details.amountTotal, details.currency)}
-            />
-          </DetailField>
-        </div>
-      </div>
+        <Detail label="Ordered">{formatDate(details.createdAt)}</Detail>
+        <Detail label="Last updated">{formatDate(details.updatedAt)}</Detail>
 
-      {/* ── Order details ────────────────────────────────────────────── */}
-      <div className="mb-3">
-        <p className="mb-2 text-[0.7rem] font-semibold uppercase tracking-[0.1em] text-slate-400">
-          Order Details
-        </p>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          <DetailField label="Service" wide>
-            <FieldText value={details.serviceName} />
-          </DetailField>
+        {billingAddress && (
+          <Detail label="Billing address" className="sm:col-span-2">
+            {billingAddress}
+          </Detail>
+        )}
 
-          <DetailField label="Currency">
-            <FieldText value={details.currency ?? "N/A"} />
-          </DetailField>
-
-          <DetailField label="Ordered">
-            <FieldText value={formatDate(details.createdAt)} />
-          </DetailField>
-
-          <DetailField label="Last Updated">
-            <FieldText value={formatDate(details.updatedAt)} />
-          </DetailField>
-        </div>
-      </div>
-
-      {/* ── Reference ───────────────────────────────────────────────── */}
-      {(paymentIntentId ?? billingAddress) && (
-        <div>
-          <p className="mb-2 text-[0.7rem] font-semibold uppercase tracking-[0.1em] text-slate-400">
-            Reference
-          </p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {paymentIntentId && (
-              <DetailField label="Stripe Payment ID">
-                <FieldMono value={paymentIntentId} />
-              </DetailField>
-            )}
-            {billingAddress && (
-              <DetailField label="Billing Address">
-                <FieldText value={billingAddress} />
-              </DetailField>
-            )}
-          </div>
-        </div>
-      )}
+        {paymentIntentId && (
+          <Detail
+            label="Stripe payment ID"
+            className="sm:col-span-2 lg:col-span-4"
+          >
+            <span className="font-mono text-xs font-normal break-all">
+              {paymentIntentId}
+            </span>
+          </Detail>
+        )}
+      </dl>
     </div>
   );
 };

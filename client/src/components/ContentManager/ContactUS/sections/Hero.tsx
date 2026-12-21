@@ -1,42 +1,44 @@
-import RhfTextInput from "../../shared/RhfTextInput";
 import type { AboutUsSectionProps } from "./ConatctUsProps";
+import { EditorSection } from "../../shared/EditorSection";
 import RhfImageUploadField from "../../shared/RhfImageUploadField";
+import RhfTextInput from "../../shared/RhfTextInput";
+import RhfTextarea from "../../shared/RhfTextarea";
 
 const Hero = ({ register, errors, savedImages }: AboutUsSectionProps) => {
   return (
-    <section className="cms-subsection-card space-y-4 rounded-lg border border-slate-200 p-4">
-      <h2 className="text-base font-semibold text-slate-900">Hero Section</h2>
-
-      <div className="grid gap-4 md:grid-cols-2">
+    <EditorSection
+      title="Hero"
+      description="The introduction at the top of the Contact us page."
+      defaultOpen
+    >
+      <div className="cms-field-grid">
         <RhfTextInput
           label="Heading"
+          hint="Not used at the moment: the Contact us page does not show a heading."
           path="heading"
           register={register}
           errors={errors}
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-          labelClassName="mb-1 block text-sm font-medium text-slate-700"
         />
-
-        <RhfTextInput
+        <RhfImageUploadField
+          id="contact-hero-img"
+          label="Image"
+          hint="Not used at the moment: the Contact us page does not show this image."
+          path="img"
+          register={register}
+          errors={errors}
+          previewValue={savedImages?.img}
+          previewAlt="Contact us hero"
+        />
+        <RhfTextarea
           label="Description"
+          hint="The line above the contact details and form. Shown on larger screens only."
           path="description"
           register={register}
           errors={errors}
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-          labelClassName="mb-1 block text-sm font-medium text-slate-700"
-        />
-
-        <RhfImageUploadField
-          id="img"
-          label="Image"
-          path="img"
-          errors={errors}
-          register={register}
-          previewValue={savedImages?.img}
-          previewAlt="Current hero"
+          containerClassName="md:col-span-2"
         />
       </div>
-    </section>
+    </EditorSection>
   );
 };
 

@@ -1,5 +1,5 @@
-import { ArrowDownOutlined, ArrowUpOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
+import { Icon } from "../../ui/Icon";
 import type { DateRange } from "./useDashboardData";
 
 function periodLabel(dateRange: DateRange) {
@@ -12,6 +12,7 @@ function periodLabel(dateRange: DateRange) {
     : `vs previous ${Math.max(1, Math.round(days / 30))} months`;
 }
 
+/** "▲ 12% vs previous 30 days": how a number moved against the period before. */
 export default function ChangeLabel({
   percent,
   dateRange,
@@ -19,19 +20,29 @@ export default function ChangeLabel({
   percent: number;
   dateRange: DateRange;
 }) {
-  const positive = percent >= 0;
+  const period = periodLabel(dateRange);
+
+  if (percent === 0) {
+    return (
+      <p className="m-0 text-xs text-cms-text-subtle">No change {period}</p>
+    );
+  }
+
+  const up = percent > 0;
+
   return (
-    <span
-      className={`mt-1 flex items-center text-sm font-medium ${
-        positive ? "text-green-600" : "text-red-600"
-      }`}
-    >
-      {positive ? (
-        <ArrowUpOutlined className="mr-1" />
-      ) : (
-        <ArrowDownOutlined className="mr-1" />
-      )}
-      {Math.abs(percent)}% {periodLabel(dateRange)}
-    </span>
+    <p className="m-0 flex flex-wrap items-center gap-x-1.5 text-xs text-cms-text-subtle">
+      {/* The arrow and the word carry the direction, not the colour alone. */}
+      <span
+        className={`inline-flex items-center gap-0.5 font-semibold ${
+          up ? "text-cms-success" : "text-cms-danger"
+        }`}
+      >
+        <Icon name={up ? "arrow-up" : "arrow-down"} size={12} strokeWidth={2.5} />
+        <span className="sr-only">{up ? "Up" : "Down"}</span>
+        {Math.abs(percent)}%
+      </span>
+      {period}
+    </p>
   );
 }

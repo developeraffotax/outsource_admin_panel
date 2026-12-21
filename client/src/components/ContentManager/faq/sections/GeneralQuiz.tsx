@@ -1,7 +1,9 @@
-import { useFieldArray } from "react-hook-form";
+import { useFieldArray, useWatch } from "react-hook-form";
+import type { FaqSectionProps } from "./FaqProps";
+import { EditorSection } from "../../shared/EditorSection";
+import { Repeater, RepeaterItem } from "../../shared/Repeater";
 import RhfTextInput from "../../shared/RhfTextInput";
 import RhfTextarea from "../../shared/RhfTextarea";
-import type { FaqSectionProps } from "./FaqProps";
 
 const GeneralQuiz = ({ register, errors, control }: FaqSectionProps) => {
   const { fields, append, remove } = useFieldArray({
@@ -9,58 +11,49 @@ const GeneralQuiz = ({ register, errors, control }: FaqSectionProps) => {
     name: "generalQuiz",
   });
 
+  const questions = useWatch({ control, name: "generalQuiz" });
+
   return (
-    <section className="cms-subsection-card space-y-4 rounded-lg border border-slate-200 p-4">
-      <h2 className="text-base font-semibold text-slate-900">
-        General Quiz ({fields.length})
-      </h2>
-
-      {fields.map((field, index) => (
-        <details key={field.id} className="rounded-md border border-slate-200">
-          <summary className="flex cursor-pointer items-center justify-between bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800">
-            {`Question ${index + 1}`}
-            <button
-              type="button"
-              onClick={() => remove(index)}
-              className="text-xs text-red-500 hover:text-red-700"
-            >
-              Remove
-            </button>
-          </summary>
-
-          <div className="grid gap-4 border-t border-slate-200 p-4">
+    <EditorSection
+      title="Questions"
+      description="The list of questions and answers on the FAQs page."
+    >
+      <Repeater
+        title="Questions"
+        description="Shown on the page in this order."
+        count={fields.length}
+        addLabel="Add question"
+        onAdd={() => append({ service: "", description: "" })}
+        emptyText="No questions yet."
+      >
+        {fields.map((field, index) => (
+          <RepeaterItem
+            key={field.id}
+            index={index}
+            title={questions?.[index]?.service}
+            fallbackTitle={`Question ${index + 1}`}
+            itemName="question"
+            onRemove={() => remove(index)}
+          >
+            {/* The saved field names are historical: `service` holds the
+                question and `description` the answer. */}
             <RhfTextInput
-              label="Service / Question"
+              label="Question"
               path={`generalQuiz.${index}.service`}
               register={register}
               errors={errors}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-              labelClassName="mb-1 block text-sm font-medium text-slate-700"
             />
-
             <RhfTextarea
-              label="Description / Answer"
+              label="Answer"
               path={`generalQuiz.${index}.description`}
               register={register}
               errors={errors}
-              rows={3}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-              labelClassName="mb-1 block text-sm font-medium text-slate-700"
+              rows={4}
             />
-          </div>
-        </details>
-      ))}
-
-      <div className="flex items-center justify-end">
-        <button
-          type="button"
-          onClick={() => append({ service: "", description: "" })}
-          className="text-sm font-medium text-slate-700 hover:text-slate-900"
-        >
-          + Add a question
-        </button>
-      </div>
-    </section>
+          </RepeaterItem>
+        ))}
+      </Repeater>
+    </EditorSection>
   );
 };
 

@@ -36,6 +36,12 @@ export async function saveServiceContent(
   return doc.toObject();
 }
 
+// Delete the services with these slugs (services removed in the editor)
+export async function deleteServicesBySlug(slugs: string[]): Promise<void> {
+  if (slugs.length === 0) return;
+  await Service.deleteMany({ slug: { $in: slugs } });
+}
+
 // Save only the pricing section for a single service (upsert by slug)
 export async function saveServicePricingBySlug(
   slug: string,

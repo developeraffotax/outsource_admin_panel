@@ -12,6 +12,8 @@ export const contactUsSchema = z.object({
         description: z.string().optional(),
         detail: z.string().optional(),
         img: z.string().optional(),
+        // Where the card links to (wa.me, tel:, mailto:). Read by the website.
+        href: z.string().optional(),
       }),
     )
     .optional(),
@@ -28,6 +30,7 @@ const GetInTouchSchema = new mongoose.Schema(
     description: String,
     detail: String,
     img: String,
+    href: String,
   },
   { _id: false },
 );

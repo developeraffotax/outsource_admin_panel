@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
-import axios from "axios";
-import { API_BASE_URL } from "../../../config/api";
-import { CmsSaveBar } from "../shared/CmsSaveBar";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { confirm } from "../../../utils/confirm";
+import { Icon } from "../../ui/Icon";
+import { EditorForm } from "../shared/EditorForm";
+import { EditorPage } from "../shared/EditorPage";
+import { EditorSection } from "../shared/EditorSection";
 import RhfTextInput from "../shared/RhfTextInput";
+import { useContentLoader } from "../shared/useContentLoader";
+import { useSaveContent } from "../shared/useSaveContent";
 
 type BuyServiceEntry = {
   name: string;
@@ -14,8 +17,12 @@ type BuyServiceFormValues = {
   nameAndPrice: BuyServiceEntry[];
 };
 
-const SAVE_MESSAGE_TIMEOUT_MS = 4000;
+// Shape of the saved content: the backend calls the list "entries".
+type BuyServiceContent = {
+  entries?: Partial<BuyServiceEntry>[];
+};
 
+// Shown when nothing has been saved yet.
 const defaultEntries: BuyServiceEntry[] = [
   { name: "Company Accounts & Tax Return!", price: "299" },
   { name: "Bookkeeping", price: "" },
@@ -23,151 +30,121 @@ const defaultEntries: BuyServiceEntry[] = [
 ];
 
 const BuyService = () => {
-  const [saving, setSaving] = useState(false);
-  const [saveMessage, setSaveMessage] = useState<string | null>(null);
-  const saveMessageTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const {
-    control,
-    register,
-    watch,
-    handleSubmit,
-    formState: { errors },
-    reset,
-  } = useForm<BuyServiceFormValues>({
+  const methods = useForm<BuyServiceFormValues>({
     defaultValues: {
       nameAndPrice: defaultEntries,
     },
   });
+  const {
+    control,
+    register,
+    reset,
+    formState: { errors },
+  } = methods;
 
-  const { fields, append } = useFieldArray({
+  const { fields, append, remove } = useFieldArray({
     control,
     name: "nameAndPrice",
   });
 
-  const entries = watch("nameAndPrice");
+  const entries = useWatch({ control, name: "nameAndPrice" });
 
-  // Load saved entries from the backend when the page opens
-  useEffect(() => {
-    const loadContent = async () => {
-      try {
-        const res = await axios.get(`${API_BASE_URL}/api/content/buy-service`);
-        const c = res.data.content;
-        if (!c?.entries?.length) return;
-        // Map backend "entries" array back to frontend "nameAndPrice"
-        reset({ nameAndPrice: c.entries });
-      } catch (err) {
-        console.warn("Failed to load content:", err);
-        setSaveMessage("Could not load saved content. Showing defaults.");
-      }
-    };
-    loadContent();
-  }, [reset]);
-
-  const showSaveMessage = (msg: string) => {
-    setSaveMessage(msg);
-    if (saveMessageTimer.current) clearTimeout(saveMessageTimer.current);
-    saveMessageTimer.current = setTimeout(
-      () => setSaveMessage(null),
-      SAVE_MESSAGE_TIMEOUT_MS,
-    );
+  // Fills the form from saved content: on first load and again after a save,
+  // so the form always mirrors what is live (and counts as "no changes").
+  const applyContent = (
+    content: BuyServiceContent | null | undefined,
+    { afterSave = false } = {},
+  ) => {
+    const saved = content?.entries;
+    if (!Array.isArray(saved)) return;
+    // An empty list on first load means nothing was saved yet: keep the
+    // starter entries. After a save it means every row was removed.
+    if (saved.length === 0 && !afterSave) return;
+    reset({
+      nameAndPrice: saved.map((entry) => ({
+        name: entry.name ?? "",
+        price: entry.price ?? "",
+      })),
+    });
   };
 
-  useEffect(() => {
-    return () => {
-      if (saveMessageTimer.current) clearTimeout(saveMessageTimer.current);
-    };
-  }, []);
+  const { status, retry } = useContentLoader<BuyServiceContent | null>(
+    "/api/content/buy-service",
+    applyContent,
+  );
+  const { saving, save } = useSaveContent();
 
   const onSubmit = async (data: BuyServiceFormValues) => {
-    setSaving(true);
-    setSaveMessage(null);
-    try {
-      const token = localStorage.getItem("token");
-      // Send as regular JSON — no files in this form
-      await axios.post(
-        `${API_BASE_URL}/api/content/buy-service`,
-        { entries: data.nameAndPrice },
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
-      showSaveMessage("Saved successfully!");
-    } catch (err: unknown) {
-      const message =
-        (err as { response?: { data?: { error?: string } } })?.response?.data
-          ?.error ?? "Failed to save. Please try again.";
-      showSaveMessage(message);
-    } finally {
-      setSaving(false);
-    }
+    // Plain JSON: this form has no files.
+    const result = await save<BuyServiceContent>(
+      "/api/content/buy-service",
+      { entries: data.nameAndPrice },
+      "Prices",
+    );
+    if (result.ok) applyContent(result.content, { afterSave: true });
+  };
+
+  const entryName = (index: number) =>
+    entries?.[index]?.name?.trim() || `Service ${index + 1}`;
+
+  const handleRemove = async (index: number) => {
+    const confirmed = await confirm({
+      title: "Remove this service?",
+      message: `"${entryName(index)}" will be removed from the price list the next time you save.`,
+      confirmLabel: "Remove service",
+      tone: "danger",
+    });
+    if (confirmed) remove(index);
   };
 
   return (
-    <div className="  mx-auto w-full max-w-6xl">
-       <div className="cms-page-header">
-        <h1 className="cms-page-title">Prices</h1>
-        <p className="cms-page-subtitle">
-          Edit the content displayed on your public Prices.
-        </p>
-      </div>
-
-      <form
-        className="space-y-6"
-        action="post"
-        onSubmit={handleSubmit(onSubmit)}
+    <EditorPage
+      title="Prices"
+      description="The services people can buy online and what each one costs. These prices are used at checkout."
+      status={status}
+      onRetry={retry}
+    >
+      <EditorForm
+        methods={methods}
+        onSubmit={onSubmit}
+        saving={saving}
+        showSectionTools={false}
       >
-        <CmsSaveBar saving={saving} saveMessage={saveMessage} />
-
-        <details className="cms-accordion group overflow-hidden rounded-lg border border-slate-200 bg-white">
-          <summary className="cms-accordion-summary flex cursor-pointer items-center justify-between px-4 py-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50">
-            <span>Name & Price ({fields.length})</span>
-            <svg
-              className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M19 9l-7 7-7-7"
-              />
-            </svg>
-          </summary>
-
-          <div className="cms-accordion-content space-y-4 border-t border-slate-100 p-3">
-            {fields.map((field, index) => {
-              const entryName = entries?.[index]?.name?.trim();
-
-              return (
-                <details
+        <EditorSection
+          title="Services and prices"
+          description="One row for each service. Enter prices in pounds, e.g. 299 or 299.99"
+          count={fields.length}
+          defaultOpen
+        >
+          {fields.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-cms-border-strong px-4 py-5 text-center text-sm text-cms-text-subtle">
+              No services yet. Add one to start selling online.
+            </p>
+          ) : (
+            // A container query, not a screen breakpoint: name and price sit
+            // side by side only when the list itself is wide enough (the
+            // sidebar makes the page narrow on mid-size screens).
+            <ul className="@container space-y-3">
+              {fields.map((field, index) => (
+                <li
                   key={field.id}
-                  className="cms-accordion group rounded-md border border-slate-200 bg-white"
+                  className="flex items-start gap-2 rounded-lg border border-cms-border bg-cms-surface-soft p-3 @lg:gap-3 @lg:p-4"
                 >
-                  <summary className="cms-accordion-summary cursor-pointer px-3 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50">
-                    {entryName || `Entry ${index + 1}`}
-                  </summary>
-
-                  <div className="cms-accordion-content grid gap-4 border-t border-slate-200 p-4 md:grid-cols-[1fr_180px]">
+                  <div className="grid min-w-0 flex-1 gap-4 @lg:grid-cols-[minmax(0,1fr)_11rem]">
                     <RhfTextInput
-                      label="Name"
+                      label="Service name"
                       path={`nameAndPrice.${index}.name`}
                       register={register}
                       errors={errors}
-                      className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                      labelClassName="mb-1 block text-sm font-medium text-slate-700"
-                      errorClassName="mt-1 text-sm text-red-600"
                       registerOptions={{ required: "Please enter name" }}
                     />
-
                     <RhfTextInput
                       label="Price"
                       path={`nameAndPrice.${index}.price`}
                       register={register}
                       errors={errors}
-                      className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                      labelClassName="mb-1 block text-sm font-medium text-slate-700"
-                      errorClassName="mt-1 text-sm text-red-600"
+                      prefix="£"
+                      inputMode="decimal"
                       registerOptions={{
                         required: "Please enter price",
                         pattern: {
@@ -178,23 +155,32 @@ const BuyService = () => {
                       }}
                     />
                   </div>
-                </details>
-              );
-            })}
+                  {/* mt-7 lines the button up with the first input, below its label. */}
+                  <button
+                    type="button"
+                    className="cms-icon-btn cms-icon-btn-danger mt-7"
+                    onClick={() => handleRemove(index)}
+                    aria-label={`Remove ${entryName(index)}`}
+                    title="Remove service"
+                  >
+                    <Icon name="trash" size={16} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
 
-            <div className="flex items-center justify-end">
-              <button
-                type="button"
-                onClick={() => append({ name: "", price: "" })}
-                className="cms-btn-link"
-              >
-                + Add an entry
-              </button>
-            </div>
-          </div>
-        </details>
-      </form>
-    </div>
+          <button
+            type="button"
+            className="cms-btn-secondary cms-btn-sm"
+            onClick={() => append({ name: "", price: "" })}
+          >
+            <Icon name="plus" size={14} />
+            Add a service
+          </button>
+        </EditorSection>
+      </EditorForm>
+    </EditorPage>
   );
 };
 

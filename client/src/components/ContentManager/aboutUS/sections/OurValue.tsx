@@ -1,79 +1,91 @@
-import { useFieldArray } from "react-hook-form";
-import RhfTextInput from "../../shared/RhfTextInput";
+import { useFieldArray, useWatch } from "react-hook-form";
 import type { AboutUsSectionProps } from "./AboutUsProp";
+import { EditorSection } from "../../shared/EditorSection";
+import { Repeater, RepeaterItem } from "../../shared/Repeater";
 import RhfImageUploadField from "../../shared/RhfImageUploadField";
+import RhfTextInput from "../../shared/RhfTextInput";
+import RhfTextarea from "../../shared/RhfTextarea";
 
 const OurValue = ({
   register,
   errors,
   control,
-  savedImages,
 }: AboutUsSectionProps) => {
-  const { fields, append } = useFieldArray({
+  const { fields, append, remove } = useFieldArray({
     control,
     name: "OurValue",
   });
 
+  const values = useWatch({ control, name: "OurValue" });
+
   return (
-    <section className="cms-subsection-card space-y-4 rounded-lg border border-slate-200 p-4">
-      <h2 className="text-base font-semibold text-slate-900">
-        Our Value ({fields.length})
-      </h2>
+    <EditorSection
+      title="Our values"
+      description="The row of picture cards near the bottom of the About us page."
+    >
+      <Repeater
+        title="Value cards"
+        description="Each card is a picture with a line of text under it."
+        count={fields.length}
+        addLabel="Add card"
+        onAdd={() =>
+          append({
+            imgValue: undefined,
+            savedImg: "",
+            headingValue: "",
+            descriptionValue: "",
+          })
+        }
+        emptyText="No value cards yet."
+      >
+        {fields.map((field, index) => {
+          const card = values?.[index];
 
-      {fields.map((field, index) => (
-        <details key={field.id} className="rounded-md border border-slate-200">
-          <summary className="cursor-pointer bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800">
-            {`Card ${index + 1}`}
-          </summary>
-
-          <div className="grid gap-4 border-t border-slate-200 p-4 md:grid-cols-2">
-            <RhfImageUploadField
-              id={`imgValue-${index}`}
-              label="Image"
-              path={`OurValue.${index}.imgValue`}
-              register={register}
-              errors={errors}
-              previewValue={savedImages?.[`imgValue_${index}`]}
-              previewAlt="Current value image"
-            />
-
-            <RhfTextInput
-              label="Heading"
-              path={`OurValue.${index}.headingValue`}
-              register={register}
-              errors={errors}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-              labelClassName="mb-1 block text-sm font-medium text-slate-700"
-            />
-
-            <RhfTextInput
-              label="Description"
-              path={`OurValue.${index}.descriptionValue`}
-              register={register}
-              errors={errors}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm md:col-span-2"
-              labelClassName="mb-1 block text-sm font-medium text-slate-700"
-            />
-          </div>
-        </details>
-      ))}
-
-      <div className="flex items-center justify-end">
-        <button
-          type="button"
-          onClick={() =>
-            append({
-              imgValue: undefined,
-              headingValue: "",
-              descriptionValue: "",
-            })
-          }
-          className="text-sm font-medium text-slate-700 hover:text-slate-900"
-        >
-          + Add a card
-        </button>
-      </div>
-    </section>
+          return (
+            <RepeaterItem
+              key={field.id}
+              index={index}
+              title={card?.headingValue || card?.descriptionValue}
+              fallbackTitle={`Card ${index + 1}`}
+              itemName="card"
+              onRemove={() => remove(index)}
+            >
+              {/* Keeps the saved image URL with its card when cards are removed. */}
+              <input
+                type="hidden"
+                {...register(`OurValue.${index}.savedImg`)}
+              />
+              <div className="cms-field-grid">
+                <RhfTextInput
+                  label="Heading"
+                  path={`OurValue.${index}.headingValue`}
+                  register={register}
+                  errors={errors}
+                />
+                <RhfImageUploadField
+                  id={`imgValue-${index}`}
+                  label="Picture"
+                  hint="A portrait picture works best."
+                  path={`OurValue.${index}.imgValue`}
+                  register={register}
+                  errors={errors}
+                  previewValue={card?.savedImg}
+                  previewAlt="Value card picture"
+                />
+                <RhfTextarea
+                  label="Description"
+                  hint="The text under the picture. Leave it empty to show the heading there instead."
+                  path={`OurValue.${index}.descriptionValue`}
+                  register={register}
+                  errors={errors}
+                  containerClassName="md:col-span-2"
+                />
+              </div>
+            </RepeaterItem>
+          );
+        })}
+      </Repeater>
+    </EditorSection>
   );
 };
 

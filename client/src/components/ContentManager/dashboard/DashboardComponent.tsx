@@ -1,80 +1,53 @@
-import { useState, type ReactNode } from "react";
-import { Card, Flex, Segmented, Tabs } from "antd";
-import type { TabsProps } from "antd";
-import {
-  AreaChartOutlined,
-  BarChartOutlined,
-  LineChartOutlined,
-  PoundOutlined,
-  ShoppingCartOutlined,
-} from "@ant-design/icons";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Icon } from "../../ui/Icon";
+import { PageHeader } from "../../ui/PageHeader";
+import { SegmentedControl } from "../../ui/SegmentedControl";
+import AntdTheme from "./AntdTheme";
 import DateRangeFilter from "./DateRangeFilter";
 import PerformanceStats from "./PerformanceStats";
 import { CountChart, SalesChart, type ChartType } from "./charts/SeriesChart";
 import type { DateRange } from "./useDashboardData";
 
-const ChartCard = ({ children }: { children: ReactNode }) => (
-  <Card variant="borderless" styles={{ body: { padding: 4, minHeight: 400 } }}>
-    {children}
-  </Card>
-);
-
 export default function DashboardComponent() {
   const [chartType, setChartType] = useState<ChartType>("bar");
+  // No range means "no filter": the API then returns the last 12 months.
   const [dateRange, setDateRange] = useState<DateRange>(null);
 
-  const tabItems: TabsProps["items"] = [
-    {
-      key: "sales",
-      label: (
-        <span>
-          <PoundOutlined /> Gross Sales
-        </span>
-      ),
-      children: (
-        <ChartCard>
-          <SalesChart dateRange={dateRange} type={chartType} />
-        </ChartCard>
-      ),
-    },
-    {
-      key: "orders",
-      label: (
-        <span>
-          <ShoppingCartOutlined /> Orders Volume
-        </span>
-      ),
-      children: (
-        <ChartCard>
-          <CountChart dateRange={dateRange} type={chartType} />
-        </ChartCard>
-      ),
-    },
-  ];
-
   return (
-    <Flex vertical gap="middle" style={{ width: "100%" }}>
-      {/* Filters */}
-      <Flex justify="space-between" align="center" wrap="wrap" gap="middle" style={{ paddingBottom: 4 }}>
-        <DateRangeFilter value={dateRange} onChange={setDateRange} />
+    <AntdTheme>
+      <PageHeader
+        title="Dashboard"
+        description="Sales and orders from the website checkout."
+        actions={
+          <Link to="/orders" className="cms-btn-secondary">
+            View all orders
+            <Icon name="chevron-right" size={16} />
+          </Link>
+        }
+      />
 
-        {/* Applies to the Gross Sales and Orders Volume tabs */}
-        <Segmented<ChartType>
+      {/* One filter row; every number and chart below is scoped by it. */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <DateRangeFilter value={dateRange} onChange={setDateRange} />
+        <SegmentedControl<ChartType>
+          label="Chart style"
           value={chartType}
           onChange={setChartType}
           options={[
-            { label: "Bar View", value: "bar", icon: <BarChartOutlined /> },
-            { label: "Area View", value: "area", icon: <AreaChartOutlined /> },
-            { label: "Line View", value: "line", icon: <LineChartOutlined /> },
+            { label: "Bars", value: "bar" },
+            { label: "Line", value: "line" },
+            { label: "Area", value: "area" },
           ]}
         />
-      </Flex>
+      </div>
 
       <PerformanceStats dateRange={dateRange} />
 
-      <Card variant="borderless" styles={{ body: { padding: 0 } }}>
-        <Tabs defaultActiveKey="sales" items={tabItems} size="large" type="card" tabBarGutter={6} style={{ marginTop: 4 }} />
-      </Card>
-    </Flex>
+      <div className="mt-5 grid gap-5 xl:grid-cols-2">
+        <SalesChart dateRange={dateRange} type={chartType} />
+        <CountChart dateRange={dateRange} type={chartType} />
+      </div>
+    </AntdTheme>
   );
 }

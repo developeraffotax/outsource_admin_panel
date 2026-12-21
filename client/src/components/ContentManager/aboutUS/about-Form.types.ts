@@ -10,6 +10,8 @@ export type FormValues = {
     descriptiontwoOurStory: string;
     missionStatmentCards: {
       imgStatment?: FileList;
+      /** URL of the image already saved for this card. Travels with the card, so removing another card cannot shift it. */
+      savedImg?: string;
       headingStatment: string;
       descriptionStatement: string;
     }[];
@@ -17,6 +19,8 @@ export type FormValues = {
 
   OurValue: {
     imgValue?: FileList;
+    /** URL of the image already saved for this card (see missionStatmentCards). */
+    savedImg?: string;
     headingValue: string;
     descriptionValue: string;
   }[];

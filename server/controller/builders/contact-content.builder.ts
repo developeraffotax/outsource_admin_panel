@@ -11,14 +11,15 @@ export function buildContactUsContentData(
     title?: string;
     description?: string;
     detail?: string;
+    href?: string;
   }>(reqBody.getInTouch);
 
+  // Card images: a newly uploaded file wins, otherwise the card keeps the URL
+  // the form sent with it. They are deliberately not matched to the saved
+  // document by position, so removing a card cannot move images onto its
+  // neighbours.
   const getInTouch = getInTouchRaw.map((item, i) => {
-    const img = pickImageUrl(
-      fileUrl(`getInTouchImg_${i}`),
-      oldDoc?.getInTouch?.[i]?.img,
-      item.img,
-    );
+    const img = pickImageUrl(fileUrl(`getInTouchImg_${i}`), item.img);
 
     return {
       ...item,

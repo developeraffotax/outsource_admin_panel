@@ -16,6 +16,7 @@ import {
   saveContactUsService,
 } from "../services/ContactUs.service.js";
 import {
+  deleteServicesBySlug,
   getServiceContent,
   getServicePricingBySlug,
   saveServiceContent,
@@ -40,6 +41,7 @@ import {
 import {
   cleanupRemovedCloudinaryUrls,
   createFileUrlResolver,
+  parseJsonField,
 } from "./builders/shared.js";
 
 function parsePricingPayload(value: unknown): unknown {
@@ -241,10 +243,26 @@ export const saveServiceContentController = catchAsync(async (
   const saved = await Promise.all(
     servicesRaw.map((svc, i) =>
       saveServiceContent(
-        buildServiceContentData(svc, i, oldDocs, oldBySlug, fileUrl),
+        buildServiceContentData(
+          svc,
+          i,
+          svc.slug ? oldBySlug.get(svc.slug) : undefined,
+          fileUrl,
+        ),
       ),
     ),
   );
+
+  // Services removed in the editor (or whose page address was changed, which
+  // saves them under the new slug). Only the slugs the editor names are
+  // deleted: a save from a tab that was opened a while ago must not delete a
+  // service someone else has added since.
+  const keptSlugs = new Set(saved.map((svc) => svc.slug));
+  const removedSlugs = parseJsonField<unknown>(req.body.removedSlugs).filter(
+    (slug): slug is string =>
+      typeof slug === "string" && slug.length > 0 && !keptSlugs.has(slug),
+  );
+  await deleteServicesBySlug(removedSlugs);
 
   await cleanupRemovedCloudinaryUrls(oldDocs, saved);
   await triggerOutsourceRevalidation("services");

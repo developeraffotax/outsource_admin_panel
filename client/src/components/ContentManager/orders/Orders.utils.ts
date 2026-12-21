@@ -85,11 +85,12 @@ export const formatStatusLabel = (status: string): string => {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 };
 
+/** The `cms-badge-*` tone for a payment status. */
 export const getStatusBadgeClass = (status: string): string => {
   const normalizedStatus = status.trim().toLowerCase();
-  if (PAID_STATUSES.includes(normalizedStatus)) return "bg-emerald-100 text-emerald-700";
-  if (FAILED_STATUSES.includes(normalizedStatus)) return "bg-rose-100 text-rose-700";
-  return "bg-amber-100 text-amber-700";
+  if (PAID_STATUSES.includes(normalizedStatus)) return "cms-badge-success";
+  if (FAILED_STATUSES.includes(normalizedStatus)) return "cms-badge-danger";
+  return "cms-badge-warning";
 };
 
 // ── Raw-field helpers ─────────────────────────────────────────────────────

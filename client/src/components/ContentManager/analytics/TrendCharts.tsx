@@ -1,115 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo } from "react";
 import Chart from "react-apexcharts";
 import type { ApexOptions } from "apexcharts";
 import {
   CHART_INK,
-  SERIES_COLORS,
-  axisFormatter,
-  formatCount,
-  integerScale,
-} from "./Analytics.helpers";
+  FEW_POINTS,
+  baseChartOptions,
+  columnWidthFor,
+  labelStepFor,
+  useElementWidth,
+} from "../dashboard/charts/chartBase";
+import { SERIES_COLORS, formatAxisCount, formatCount } from "./Analytics.helpers";
 import type { AnalyticsInterval, AnalyticsSeries } from "./Analytics.types";
 
-// The two charts share their x-axis settings and y-label width, so a date sits
-// at the same x position in both. (ApexCharts' own chart "group" sync is not
-// used: it copies one chart's option updates onto the other, and these two
-// charts are deliberately different.)
-const Y_LABEL_WIDTH = 44;
-// Horizontal room one date label needs to sit level with a gap beside it, and
-// what the y-axis and padding take off the chart's width.
-const DATE_LABEL_WIDTH = 44;
-const PLOT_CHROME_WIDTH = 80;
-
-/** Width of an element, tracked across resizes. 0 until first measured. */
-function useElementWidth<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  const [width, setWidth] = useState(0);
-
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const observer = new ResizeObserver(([entry]) => {
-      const next = Math.round(entry.contentRect.width);
-      // A hidden element reports 0; keep the last real width in that case.
-      if (next > 0) setWidth(next);
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
-  return [ref, width] as const;
-}
-
-interface ChartConfig {
-  categories: string[];
-  peak: number;
-  /** Show every n-th date label so they never overlap on narrow screens. */
-  labelStep: number;
-}
-
-const baseOptions = ({ categories, peak, labelStep }: ChartConfig): ApexOptions => {
-  const scale = integerScale(peak);
-  const labelled = new Set(categories.filter((_, i) => i % labelStep === 0));
-
-  return {
-    chart: {
-      fontFamily: "inherit",
-      toolbar: { show: false },
-      zoom: { enabled: false },
-    },
-    dataLabels: { enabled: false },
-    legend: { show: false },
-    grid: {
-      borderColor: CHART_INK.grid,
-      strokeDashArray: 0,
-      xaxis: { lines: { show: false } },
-      padding: { right: 16 },
-    },
-    xaxis: {
-      categories,
-      // Centre each point in its slot, the way columns are, so the line chart
-      // and the column chart below it line up date for date.
-      tickPlacement: "between",
-      labels: {
-        rotate: -45,
-        hideOverlappingLabels: false,
-        style: { colors: CHART_INK.label, fontSize: "11px" },
-        formatter: (value: string) => (labelled.has(value) ? value : ""),
-      },
-      axisBorder: { color: CHART_INK.axis },
-      axisTicks: { show: false },
-      crosshairs: {
-        show: true,
-        stroke: { color: CHART_INK.axis, width: 1, dashArray: 0 },
-      },
-      tooltip: { enabled: false },
-    },
-    yaxis: {
-      min: 0,
-      max: scale.max,
-      tickAmount: scale.tickAmount,
-      labels: {
-        minWidth: Y_LABEL_WIDTH,
-        maxWidth: Y_LABEL_WIDTH,
-        style: { colors: CHART_INK.label, fontSize: "11px" },
-        formatter: axisFormatter(scale.max),
-      },
-    },
-    tooltip: {
-      shared: true,
-      intersect: false,
-      // Every date keeps its name in the tooltip, labelled on the axis or not.
-      x: {
-        formatter: (_value: number, opts?: { dataPointIndex?: number }) =>
-          categories[opts?.dataPointIndex ?? -1] ?? "",
-      },
-      y: { formatter: formatCount },
-    },
-  };
-};
-
 const LineKey = ({ color, label }: { color: string; label: string }) => (
-  <span className="inline-flex items-center gap-1.5 text-xs text-gray-600">
+  <span className="inline-flex items-center gap-1.5 text-xs text-cms-text-muted">
     <span
       aria-hidden
       className="inline-block h-0.5 w-4 rounded-full"
@@ -124,23 +28,27 @@ interface Props {
   interval: AnalyticsInterval;
 }
 
+// Two charts, one above the other, that share their x-axis settings (see
+// chartBase), so a date sits at the same x position in both.
 export default function TrendCharts({ series, interval }: Props) {
   const { categories } = series;
   // Markers on every point only while there are few enough to stay legible.
-  const fewPoints = categories.length <= 12;
+  const fewPoints = categories.length <= FEW_POINTS;
 
   const [wrapRef, width] = useElementWidth<HTMLDivElement>();
-  const labelSlots = Math.max(2, Math.floor((width - PLOT_CHROME_WIDTH) / DATE_LABEL_WIDTH));
-  const labelStep = width ? Math.max(1, Math.ceil(categories.length / labelSlots)) : 1;
+  const labelStep = labelStepFor(width, categories.length);
+  const columnWidth = columnWidthFor(width, categories.length, 16);
 
   // Memoised so the charts only redraw when the data or the label spacing
   // changes: react-apexcharts treats any new formatter function as a change.
   const trafficOptions = useMemo<ApexOptions>(
     () => ({
-      ...baseOptions({
+      ...baseChartOptions({
         categories,
         peak: Math.max(0, ...series.visitors, ...series.pageViews),
         labelStep,
+        formatAxis: formatAxisCount,
+        formatValue: formatCount,
       }),
       colors: [SERIES_COLORS.visitors, SERIES_COLORS.pageViews],
       stroke: { width: 2, curve: "straight", lineCap: "round" },
@@ -156,24 +64,24 @@ export default function TrendCharts({ series, interval }: Props) {
 
   const quoteOptions = useMemo<ApexOptions>(
     () => ({
-      ...baseOptions({
+      ...baseChartOptions({
         categories,
         peak: Math.max(0, ...series.quoteRequests),
         labelStep,
+        formatAxis: formatAxisCount,
+        formatValue: formatCount,
       }),
       colors: [SERIES_COLORS.quoteRequests],
       fill: { opacity: 1 },
       plotOptions: {
         bar: {
-          // Thin columns: a fixed 16px while slots are wide, a share of the
-          // slot once there are too many for that.
-          columnWidth: fewPoints ? 16 : "45%",
+          columnWidth,
           borderRadius: 4,
           borderRadiusApplication: "end",
         },
       },
     }),
-    [categories, series.quoteRequests, labelStep, fewPoints],
+    [categories, series.quoteRequests, labelStep, columnWidth],
   );
 
   const trafficSeries = useMemo(
@@ -194,7 +102,9 @@ export default function TrendCharts({ series, interval }: Props) {
   return (
     <div ref={wrapRef}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-2">
-        <h4 className="text-sm font-semibold text-gray-800">Visitors and page views</h4>
+        <h3 className="m-0 text-sm font-semibold text-cms-text">
+          Visitors and page views
+        </h3>
         <div className="flex items-center gap-4">
           <LineKey color={SERIES_COLORS.visitors} label="Unique visitors" />
           <LineKey color={SERIES_COLORS.pageViews} label="Page views" />
@@ -208,7 +118,9 @@ export default function TrendCharts({ series, interval }: Props) {
         series={trafficSeries}
       />
 
-      <h4 className="mt-2 px-2 text-sm font-semibold text-gray-800">Quote requests</h4>
+      <h3 className="mt-2 mb-0 px-2 text-sm font-semibold text-cms-text">
+        Quote requests
+      </h3>
       <Chart
         key={`quotes-${shapeKey}`}
         type="bar"
