@@ -81,7 +81,7 @@ function restoreOpenItems(form: HTMLFormElement | null, openBefore: boolean[]) {
 
 /**
  * The <form> around a content editor. It provides the form context that
- * RhfImageUploadField needs, the sticky save bar, Ctrl/Cmd+S, and the
+ * RhfImageUploadField needs, the fixed save bar, Ctrl/Cmd+S, and the
  * unsaved-changes guard (tab close here, in-app navigation via AdminLayout).
  */
 export function EditorForm<TFieldValues extends FieldValues>({

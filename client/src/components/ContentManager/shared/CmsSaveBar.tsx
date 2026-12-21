@@ -9,7 +9,7 @@ type CmsSaveBarProps = {
   submitLabel?: string;
 };
 
-/** Sticky action bar at the bottom of every content editor. */
+/** Action bar fixed to the bottom of the window on every content editor. */
 export function CmsSaveBar({
   saving,
   dirty,
@@ -22,37 +22,45 @@ export function CmsSaveBar({
 
   return (
     <div className={`cms-save-bar ${dirty ? "cms-save-bar-dirty" : ""}`}>
-      <p
-        className="m-0 flex items-center gap-2 text-sm text-cms-text-muted"
-        role="status"
-      >
-        <span
-          className={`cms-status-dot ${dirty ? "cms-status-dot-dirty" : ""}`}
-          aria-hidden="true"
-        />
-        {status}
-      </p>
+      <div className="cms-save-bar-inner">
+        <div className="cms-save-bar-content">
+          <p
+            className="m-0 flex items-center gap-2 text-sm font-medium text-cms-text-muted"
+            role="status"
+          >
+            <span
+              className={`cms-status-dot ${dirty ? "cms-status-dot-dirty" : ""}`}
+              aria-hidden="true"
+            />
+            {status}
+          </p>
 
-      <div className="flex items-center gap-2">
-        {dirty && !saving && (
-          <button type="button" className="cms-btn-ghost" onClick={onDiscard}>
-            <Icon name="undo" size={16} />
-            Discard
-          </button>
-        )}
-        <button
-          type="submit"
-          className="cms-btn-primary"
-          disabled={saving}
-          title="Save (Ctrl+S)"
-        >
-          {saving ? (
-            <span className="cms-spinner" aria-hidden="true" />
-          ) : (
-            <Icon name="check" size={16} />
-          )}
-          {saving ? "Saving…" : submitLabel}
-        </button>
+          <div className="flex items-center gap-2">
+            {dirty && !saving && (
+              <button
+                type="button"
+                className="cms-btn-secondary"
+                onClick={onDiscard}
+              >
+                <Icon name="undo" size={16} />
+                Discard
+              </button>
+            )}
+            <button
+              type="submit"
+              className="cms-btn-primary"
+              disabled={saving}
+              title="Save (Ctrl+S)"
+            >
+              {saving ? (
+                <span className="cms-spinner" aria-hidden="true" />
+              ) : (
+                <Icon name="check" size={16} />
+              )}
+              {saving ? "Saving…" : submitLabel}
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );

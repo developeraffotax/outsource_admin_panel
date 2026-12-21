@@ -41,7 +41,15 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-export const findNavItem = (pathname: string): NavItem | undefined =>
-  NAV_GROUPS.flatMap((group) => group.items).find(
-    (item) => pathname === item.to || pathname.startsWith(`${item.to}/`),
-  );
+/** The sidebar entry for a URL, with the group it sits in (for the breadcrumb). */
+export const findNavEntry = (
+  pathname: string,
+): { group: NavGroup; item: NavItem } | undefined => {
+  for (const group of NAV_GROUPS) {
+    const item = group.items.find(
+      (entry) => pathname === entry.to || pathname.startsWith(`${entry.to}/`),
+    );
+    if (item) return { group, item };
+  }
+  return undefined;
+};

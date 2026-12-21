@@ -67,7 +67,7 @@ export default function PerformanceStats({ dateRange }: { dateRange: DateRange }
       {error && <LoadError message={error} onRetry={retry} />}
       {/* While a new period loads, the previous numbers stay on screen, dimmed. */}
       <div
-        className={`grid grid-cols-1 gap-4 transition-opacity sm:grid-cols-2 xl:grid-cols-4 ${
+        className={`cms-stat-grid transition-opacity sm:grid-cols-2 xl:grid-cols-4 ${
           data && loading ? "opacity-60" : ""
         }`}
         aria-busy={loading}

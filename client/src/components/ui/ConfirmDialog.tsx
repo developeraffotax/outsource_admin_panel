@@ -33,10 +33,10 @@ export function ConfirmDialog() {
       }}
     >
       {pending && (
-        <div className="p-5">
-          <div className="flex items-start gap-3.5">
+        <>
+          <div className="flex items-start gap-3.5 p-5">
             <span
-              className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${
+              className={`grid h-9 w-9 shrink-0 place-items-center rounded-md ${
                 isDanger
                   ? "bg-cms-danger-soft text-cms-danger"
                   : "bg-cms-primary-soft text-cms-primary"
@@ -44,10 +44,10 @@ export function ConfirmDialog() {
             >
               <Icon name={isDanger ? "alert" : "help"} size={18} />
             </span>
-            <div className="min-w-0 pt-1">
+            <div className="min-w-0 pt-1.5">
               <h2
                 id="cms-confirm-title"
-                className="m-0 text-base font-semibold text-cms-text"
+                className="m-0 text-[0.9375rem] font-semibold text-cms-text"
               >
                 {pending.title}
               </h2>
@@ -61,7 +61,7 @@ export function ConfirmDialog() {
 
           {/* Cancel comes first so it takes the dialog's initial focus: a stray
               Enter never confirms a destructive action. */}
-          <div className="mt-5 flex flex-wrap justify-end gap-2">
+          <div className="cms-dialog-footer">
             <button
               type="button"
               className="cms-btn-secondary"
@@ -77,7 +77,7 @@ export function ConfirmDialog() {
               {pending.confirmLabel ?? "Confirm"}
             </button>
           </div>
-        </div>
+        </>
       )}
     </dialog>
   );

@@ -1,5 +1,5 @@
 import axios from "axios";
-import { useEffect, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useState, type FormEvent } from "react";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { api } from "../../../utils/api";
 import { getCurrentUser, normalizeRole } from "../../../utils/auth";
@@ -38,16 +38,21 @@ const normalizeManagedUser = (user: RawApiUser): ManagedUser => ({
 const sortUsersByEmail = (users: ManagedUser[]): ManagedUser[] =>
   [...users].sort((a, b) => a.email.localeCompare(b.email));
 
-const ROLE_TEXT: Record<ManagedUser["role"], string> = {
-  admin: "Administrator · full access",
-  user: "Editor · website content only",
+const ROLE_LABEL: Record<ManagedUser["role"], string> = {
+  admin: "Administrator",
+  user: "Editor",
+};
+
+const ROLE_ACCESS: Record<ManagedUser["role"], string> = {
+  admin: "Everything, including orders, analytics and users",
+  user: "Website content only",
 };
 
 const ListSkeleton = () => (
   <div className="space-y-3 p-5" aria-hidden="true">
     {[0, 1, 2].map((row) => (
       <div key={row} className="flex items-center gap-3">
-        <div className="cms-skeleton h-9 w-9 rounded-full" />
+        <div className="cms-skeleton h-8 w-8 rounded-md" />
         <div className="flex-1 space-y-2">
           <div className="cms-skeleton h-3.5 w-48 max-w-full" />
           <div className="cms-skeleton h-3 w-32" />
@@ -213,13 +218,13 @@ const Users = () => {
         description="People who can sign in to this admin panel."
       />
 
-      <section className="cms-card mb-6" aria-labelledby="add-user-title">
+      <section className="cms-card mb-5" aria-labelledby="add-user-title">
         <div className="cms-card-header">
           <div>
             <h2 id="add-user-title" className="cms-card-title m-0">
               Add a user
             </h2>
-            <p className="mt-0.5 mb-0 text-sm text-cms-text-subtle">
+            <p className="mt-0.5 mb-0 text-xs text-cms-text-subtle">
               New users are editors: they can change website content, but can't
               see orders, analytics or other users.
             </p>
@@ -333,131 +338,174 @@ const Users = () => {
         )}
 
         {status === "ready" && users.length > 0 && (
-          <ul className="m-0 list-none divide-y divide-cms-border p-0">
-            {users.map((user) => {
-              const isCurrentUser = currentUserId === user.id;
-              const isDeleting = deletingId === user.id;
-              const isResetOpen = resetUserId === user.id;
-              const passwordFieldId = `password-${user.id}`;
-
-              return (
-                <li key={user.id} className="px-5 py-3.5">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="cms-table-wrap">
+            <table className="cms-table">
+              <thead>
+                <tr>
+                  <th scope="col">User</th>
+                  <th scope="col" className="max-sm:hidden">
+                    Role
+                  </th>
+                  <th scope="col" className="max-lg:hidden">
+                    Access
+                  </th>
+                  <th scope="col" className="text-right">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.map((user) => {
+                  const isCurrentUser = currentUserId === user.id;
+                  const isDeleting = deletingId === user.id;
+                  const isResetOpen = resetUserId === user.id;
+                  const passwordFieldId = `password-${user.id}`;
+                  const roleBadge = (
                     <span
-                      className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-cms-primary-soft text-sm font-semibold text-cms-primary uppercase"
-                      aria-hidden="true"
+                      className={`cms-badge ${
+                        user.role === "admin"
+                          ? "cms-badge-primary"
+                          : "cms-badge-neutral"
+                      }`}
                     >
-                      {user.email.charAt(0)}
+                      {ROLE_LABEL[user.role]}
                     </span>
+                  );
 
-                    <div className="min-w-0 flex-1 basis-48">
-                      <p className="m-0 flex items-center gap-2 font-medium text-cms-text">
-                        <span className="truncate">{user.email}</span>
-                        {isCurrentUser && (
-                          <span className="cms-badge cms-badge-primary">
-                            You
-                          </span>
-                        )}
-                      </p>
-                      <p className="m-0 text-xs text-cms-text-subtle">
-                        {ROLE_TEXT[user.role]}
-                      </p>
-                    </div>
+                  return (
+                    <Fragment key={user.id}>
+                      <tr className={isResetOpen ? "bg-cms-surface-soft" : undefined}>
+                        <td>
+                          <div className="flex items-center gap-3">
+                            <span
+                              className="cms-avatar bg-cms-primary-soft text-cms-primary"
+                              aria-hidden="true"
+                            >
+                              {user.email.charAt(0)}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="m-0 flex items-center gap-2 font-medium text-cms-text">
+                                <span className="[overflow-wrap:anywhere]">{user.email}</span>
+                                {isCurrentUser && (
+                                  <span className="cms-badge cms-badge-primary">
+                                    You
+                                  </span>
+                                )}
+                              </p>
+                              {/* Phones: the Role column is hidden, so it sits here. */}
+                              <p className="mt-1 mb-0 sm:hidden">{roleBadge}</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="max-sm:hidden">{roleBadge}</td>
+                        <td className="text-cms-text-muted max-lg:hidden">
+                          {ROLE_ACCESS[user.role]}
+                        </td>
+                        <td>
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              className="cms-btn-secondary cms-btn-sm"
+                              onClick={() =>
+                                isResetOpen
+                                  ? closePasswordForm()
+                                  : openPasswordForm(user.id)
+                              }
+                              aria-expanded={isResetOpen}
+                              title="Change password"
+                            >
+                              <Icon name="lock" size={14} />
+                              <span className="max-sm:sr-only">
+                                Change password
+                              </span>
+                            </button>
 
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        className="cms-btn-secondary cms-btn-sm"
-                        onClick={() =>
-                          isResetOpen
-                            ? closePasswordForm()
-                            : openPasswordForm(user.id)
-                        }
-                        aria-expanded={isResetOpen}
-                      >
-                        <Icon name="lock" size={14} />
-                        Change password
-                      </button>
+                            <button
+                              type="button"
+                              className="cms-icon-btn cms-icon-btn-danger"
+                              onClick={() => deleteUser(user)}
+                              disabled={isDeleting || isCurrentUser}
+                              aria-label={`Remove ${user.email}`}
+                              title={
+                                isCurrentUser
+                                  ? "You can't remove your own account"
+                                  : "Remove user"
+                              }
+                            >
+                              {isDeleting ? (
+                                <span className="cms-spinner" aria-hidden="true" />
+                              ) : (
+                                <Icon name="trash" size={16} />
+                              )}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
 
-                      <button
-                        type="button"
-                        className="cms-icon-btn cms-icon-btn-danger"
-                        onClick={() => deleteUser(user)}
-                        disabled={isDeleting || isCurrentUser}
-                        aria-label={`Remove ${user.email}`}
-                        title={
-                          isCurrentUser
-                            ? "You can't remove your own account"
-                            : "Remove user"
-                        }
-                      >
-                        {isDeleting ? (
-                          <span className="cms-spinner" aria-hidden="true" />
-                        ) : (
-                          <Icon name="trash" size={16} />
-                        )}
-                      </button>
-                    </div>
-                  </div>
-
-                  {isResetOpen && (
-                    <form
-                      className="mt-3 rounded-lg border border-cms-border bg-cms-surface-soft p-4"
-                      onSubmit={(event) => savePassword(event, user)}
-                      noValidate
-                    >
-                      <label htmlFor={passwordFieldId} className="cms-label">
-                        New password for {user.email}
-                      </label>
-                      <div className="flex flex-wrap items-start gap-2">
-                        <div className="min-w-56 flex-1">
-                          <PasswordInput
-                            id={passwordFieldId}
-                            autoFocus
-                            autoComplete="new-password"
-                            value={newPassword}
-                            onChange={(event) => {
-                              setNewPassword(event.target.value);
-                              setPasswordError(null);
-                            }}
-                            aria-invalid={passwordError ? true : undefined}
-                            aria-describedby={`${passwordFieldId}-help`}
-                          />
-                        </div>
-                        <button
-                          type="submit"
-                          className="cms-btn-primary"
-                          disabled={savingPassword}
-                        >
-                          {savingPassword && (
-                            <span className="cms-spinner" aria-hidden="true" />
-                          )}
-                          {savingPassword ? "Saving…" : "Save password"}
-                        </button>
-                        <button
-                          type="button"
-                          className="cms-btn-ghost"
-                          onClick={closePasswordForm}
-                          disabled={savingPassword}
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                      <p
-                        id={`${passwordFieldId}-help`}
-                        className={
-                          passwordError ? "cms-field-error" : "cms-hint"
-                        }
-                      >
-                        {passwordError ??
-                          `At least ${MIN_PASSWORD_LENGTH} characters. Their old password stops working straight away.`}
-                      </p>
-                    </form>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                      {isResetOpen && (
+                        <tr className="bg-cms-surface-soft">
+                          <td colSpan={4}>
+                            <form
+                              className="max-w-2xl py-1.5"
+                              onSubmit={(event) => savePassword(event, user)}
+                              noValidate
+                            >
+                              <label htmlFor={passwordFieldId} className="cms-label">
+                                New password for {user.email}
+                              </label>
+                              <div className="flex flex-wrap items-start gap-2">
+                                <div className="min-w-56 flex-1">
+                                  <PasswordInput
+                                    id={passwordFieldId}
+                                    autoFocus
+                                    autoComplete="new-password"
+                                    value={newPassword}
+                                    onChange={(event) => {
+                                      setNewPassword(event.target.value);
+                                      setPasswordError(null);
+                                    }}
+                                    aria-invalid={passwordError ? true : undefined}
+                                    aria-describedby={`${passwordFieldId}-help`}
+                                  />
+                                </div>
+                                <button
+                                  type="submit"
+                                  className="cms-btn-primary"
+                                  disabled={savingPassword}
+                                >
+                                  {savingPassword && (
+                                    <span className="cms-spinner" aria-hidden="true" />
+                                  )}
+                                  {savingPassword ? "Saving…" : "Save password"}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="cms-btn-ghost"
+                                  onClick={closePasswordForm}
+                                  disabled={savingPassword}
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                              <p
+                                id={`${passwordFieldId}-help`}
+                                className={
+                                  passwordError ? "cms-field-error" : "cms-hint"
+                                }
+                              >
+                                {passwordError ??
+                                  `At least ${MIN_PASSWORD_LENGTH} characters. Their old password stops working straight away.`}
+                              </p>
+                            </form>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </>

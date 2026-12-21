@@ -383,7 +383,7 @@ const Orders = () => {
                   <SortHeader
                     column="serviceName"
                     label="Service"
-                    className="hidden md:table-cell"
+                    className="hidden lg:table-cell"
                     {...sortProps}
                   />
                   <SortHeader
@@ -394,7 +394,7 @@ const Orders = () => {
                   <SortHeader
                     column="createdAt"
                     label="Date"
-                    className="hidden sm:table-cell"
+                    className="hidden xl:table-cell"
                     {...sortProps}
                   />
                   <th scope="col" className="hidden sm:table-cell">
@@ -437,10 +437,14 @@ const Orders = () => {
                           <p className="m-0 truncate text-xs text-cms-text-subtle">
                             {order.customerEmail}
                           </p>
+                          {/* Below xl there is no Date column: it sits here. */}
+                          <p className="m-0 truncate text-xs text-cms-text-subtle xl:hidden">
+                            {formatDate(order.createdAt)}
+                          </p>
                         </td>
 
                         <td
-                          className={`hidden text-cms-text-muted md:table-cell ${cellBorder}`}
+                          className={`hidden text-cms-text-muted lg:table-cell ${cellBorder}`}
                         >
                           {order.serviceName}
                         </td>
@@ -458,7 +462,7 @@ const Orders = () => {
                         </td>
 
                         <td
-                          className={`hidden whitespace-nowrap text-cms-text-muted sm:table-cell ${
+                          className={`hidden whitespace-nowrap text-cms-text-muted xl:table-cell ${
                             cellBorder
                           }`}
                         >

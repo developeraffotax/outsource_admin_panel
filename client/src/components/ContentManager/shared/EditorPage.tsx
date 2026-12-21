@@ -33,7 +33,8 @@ export function EditorPage({
   children,
 }: EditorPageProps) {
   return (
-    <>
+    // Narrower than the data pages, with room below for the fixed save bar.
+    <div className="cms-editor-page">
       <PageHeader
         title={title}
         description={description}
@@ -72,6 +73,6 @@ export function EditorPage({
       )}
 
       {status === "ready" && children}
-    </>
+    </div>
   );
 }

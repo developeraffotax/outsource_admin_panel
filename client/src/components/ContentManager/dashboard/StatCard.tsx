@@ -10,29 +10,26 @@ interface Props {
   children?: ReactNode;
 }
 
-/** Headline-number tile shared by the Dashboard, Analytics and Orders pages. */
+/**
+ * Headline-number tile shared by the Dashboard, Analytics and Orders pages.
+ * Tiles sit side by side inside a `.cms-stat-grid`, which draws the frame and
+ * the hairlines between them.
+ */
 export default function StatCard({ title, value, icon, children }: Props) {
   return (
-    <div className="cms-card p-5">
-      <div className="flex items-start justify-between gap-3">
-        <p className="m-0 text-sm font-medium text-cms-text-muted">{title}</p>
-        <span
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-cms-primary-soft text-cms-primary"
-          aria-hidden="true"
-        >
-          <Icon name={icon} size={16} />
-        </span>
+    <div className="cms-stat">
+      <div className="flex items-center justify-between gap-3">
+        <p className="cms-stat-label">{title}</p>
+        <Icon name={icon} size={16} className="shrink-0 text-cms-text-subtle" />
       </div>
 
       {value === undefined ? (
         <div className="cms-skeleton mt-2 h-8 w-24" aria-hidden="true" />
       ) : (
-        <p className="mt-1 mb-0 text-2xl font-semibold tracking-tight text-cms-text">
-          {value}
-        </p>
+        <p className="cms-stat-value">{value}</p>
       )}
 
-      {children && <div className="mt-1.5 space-y-0.5">{children}</div>}
+      {children && <div className="mt-2 space-y-1">{children}</div>}
     </div>
   );
 }

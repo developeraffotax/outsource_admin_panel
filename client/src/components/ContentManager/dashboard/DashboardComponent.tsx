@@ -28,7 +28,7 @@ export default function DashboardComponent() {
       />
 
       {/* One filter row; every number and chart below is scoped by it. */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="cms-toolbar mb-5">
         <DateRangeFilter value={dateRange} onChange={setDateRange} />
         <SegmentedControl<ChartType>
           label="Chart style"

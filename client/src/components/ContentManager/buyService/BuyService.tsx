@@ -117,7 +117,7 @@ const BuyService = () => {
           defaultOpen
         >
           {fields.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-cms-border-strong px-4 py-5 text-center text-sm text-cms-text-subtle">
+            <p className="rounded-md border border-dashed border-cms-border-strong px-4 py-5 text-center text-sm text-cms-text-subtle">
               No services yet. Add one to start selling online.
             </p>
           ) : (
@@ -128,7 +128,7 @@ const BuyService = () => {
               {fields.map((field, index) => (
                 <li
                   key={field.id}
-                  className="flex items-start gap-2 rounded-lg border border-cms-border bg-cms-surface-soft p-3 @lg:gap-3 @lg:p-4"
+                  className="flex items-start gap-2 rounded-md border border-cms-border bg-cms-surface-soft p-3 @lg:gap-3 @lg:p-4"
                 >
                   <div className="grid min-w-0 flex-1 gap-4 @lg:grid-cols-[minmax(0,1fr)_11rem]">
                     <RhfTextInput

@@ -8,11 +8,11 @@ import "dayjs/locale/en-gb";
 const theme: ThemeConfig = {
   token: {
     colorPrimary: "#4632da",
-    colorText: "#101828",
+    colorText: "#0f1a2e",
     colorTextPlaceholder: "#98a2b3",
-    colorBorder: "#d0d5dd",
-    borderRadius: 8,
-    controlHeight: 38,
+    colorBorder: "#c3cad5",
+    borderRadius: 6,
+    controlHeight: 36,
     fontFamily: "inherit",
     fontSize: 14,
   },

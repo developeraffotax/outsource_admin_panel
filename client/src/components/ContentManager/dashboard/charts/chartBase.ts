@@ -6,9 +6,9 @@ import type { ApexOptions } from "apexcharts";
 
 // Chart chrome: quiet greys so the data is the only loud thing.
 export const CHART_INK = {
-  grid: "#e7e7e7",
-  axis: "#c2c2c2",
-  label: "#666666",
+  grid: "#e6e9ee",
+  axis: "#c3cad5",
+  label: "#647089",
   surface: "#ffffff",
 } as const;
 

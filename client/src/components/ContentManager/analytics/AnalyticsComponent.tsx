@@ -56,12 +56,8 @@ const Panel = ({ title, note, action, children }: PanelProps) => (
 
 const PageSkeleton = () => (
   <div className="space-y-5" aria-hidden="true">
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {[0, 1, 2, 3].map((tile) => (
-        <div key={tile} className="cms-skeleton h-28 rounded-xl" />
-      ))}
-    </div>
-    <div className="cms-skeleton h-96 rounded-xl" />
+    <div className="cms-skeleton h-28 rounded-lg" />
+    <div className="cms-skeleton h-96 rounded-lg" />
   </div>
 );
 
@@ -88,7 +84,7 @@ export default function AnalyticsComponent() {
       />
 
       {/* One filter row; every number below is scoped by it. */}
-      <div className="mb-5">
+      <div className="cms-toolbar mb-5">
         <DateRangeFilter
           value={dateRange}
           onChange={setDateRange}
@@ -111,7 +107,7 @@ export default function AnalyticsComponent() {
           className={`space-y-5 transition-opacity ${loading ? "opacity-60" : ""}`}
           aria-busy={loading}
         >
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="cms-stat-grid sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
               title="Unique visitors"
               value={formatCount(data.stats.visitors)}

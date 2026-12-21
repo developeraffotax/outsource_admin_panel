@@ -68,7 +68,7 @@ export function Repeater({
       </div>
 
       {count === 0 && (
-        <p className="m-0 rounded-lg border border-dashed border-cms-border-strong bg-white px-4 py-5 text-center text-sm text-cms-text-subtle">
+        <p className="m-0 rounded-md border border-dashed border-cms-border-strong bg-white px-4 py-5 text-center text-sm text-cms-text-subtle">
           {emptyText}
         </p>
       )}

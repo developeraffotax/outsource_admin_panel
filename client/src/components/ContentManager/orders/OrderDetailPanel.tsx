@@ -145,7 +145,7 @@ export const OrderDetailPanel = ({
         </div>
       </div>
 
-      <dl className="m-0 grid gap-x-6 gap-y-4 rounded-lg border border-cms-border bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="m-0 grid gap-x-6 gap-y-4 rounded-md border border-cms-border bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
         <Detail label="Service" className="sm:col-span-2 lg:col-span-4">
           {details.serviceName}
         </Detail>

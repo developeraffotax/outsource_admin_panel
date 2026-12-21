@@ -148,7 +148,7 @@ const PlanFields = ({
         </div>
 
         {fields.length === 0 ? (
-          <p className="m-0 rounded-lg border border-dashed border-cms-border-strong bg-cms-surface-soft px-4 py-4 text-center text-sm text-cms-text-subtle">
+          <p className="m-0 rounded-md border border-dashed border-cms-border-strong bg-cms-surface-soft px-4 py-4 text-center text-sm text-cms-text-subtle">
             No features yet.
           </p>
         ) : (

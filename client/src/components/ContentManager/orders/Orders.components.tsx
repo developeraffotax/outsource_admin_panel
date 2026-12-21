@@ -42,7 +42,7 @@ export const SortHeader = ({
     >
       <button
         type="button"
-        className="-mx-1 inline-flex items-center gap-1 rounded border-0 bg-transparent px-1 font-semibold text-inherit hover:text-cms-text"
+        className="-mx-1 inline-flex items-center gap-1 rounded-sm border-0 bg-transparent px-1 font-semibold tracking-[inherit] text-inherit uppercase hover:text-cms-text"
         onClick={() => onSort(column)}
         title={`Sort by ${label.toLowerCase()}`}
       >
@@ -66,7 +66,7 @@ type StatsBarProps = {
 };
 
 export const StatsBar = ({ stats, totalOrders }: StatsBarProps) => (
-  <div className="mb-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
+  <div className="cms-stat-grid mb-5 grid-cols-2 xl:grid-cols-4">
     <StatCard
       title="All orders"
       value={totalOrders.toLocaleString("en-GB")}

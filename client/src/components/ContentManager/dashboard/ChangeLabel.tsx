@@ -31,13 +31,9 @@ export default function ChangeLabel({
   const up = percent > 0;
 
   return (
-    <p className="m-0 flex flex-wrap items-center gap-x-1.5 text-xs text-cms-text-subtle">
+    <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-cms-text-subtle">
       {/* The arrow and the word carry the direction, not the colour alone. */}
-      <span
-        className={`inline-flex items-center gap-0.5 font-semibold ${
-          up ? "text-cms-success" : "text-cms-danger"
-        }`}
-      >
+      <span className={`cms-delta ${up ? "cms-delta-up" : "cms-delta-down"}`}>
         <Icon name={up ? "arrow-up" : "arrow-down"} size={12} strokeWidth={2.5} />
         <span className="sr-only">{up ? "Up" : "Down"}</span>
         {Math.abs(percent)}%
